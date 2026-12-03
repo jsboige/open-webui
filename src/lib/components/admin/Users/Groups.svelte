@@ -3,20 +3,28 @@
 </script>
 
 <script>
+	import { withListFocus } from '$lib/utils/listFocus';
 	import { toast } from 'svelte-sonner';
 	import { onMount, getContext } from 'svelte';
+
+	// Opens this group's editor on load (settings address /settings/admin/groups/<id>).
+	export let openGroupId = '';
 	import { goto } from '$app/navigation';
 
 	import { adminGroupCount, user } from '$lib/stores';
 
-	import Search from '$lib/components/icons/Search.svelte';
 	import EditGroupModal from './Groups/EditGroupModal.svelte';
 	import GroupItem from './Groups/GroupItem.svelte';
 	import XMark from '$lib/components/icons/XMark.svelte';
-	import ChevronDown from '$lib/components/icons/ChevronDown.svelte';
 	import Check from '$lib/components/icons/Check.svelte';
 	import ChevronRight from '$lib/components/icons/ChevronRight.svelte';
-	import Select from '$lib/components/common/Select.svelte';
+	import Dropdown from '$lib/components/common/Dropdown.svelte';
+	import DropdownMenu from '$lib/components/common/DropdownMenu.svelte';
+	import DropdownSub from '$lib/components/common/DropdownSub.svelte';
+	import AdjustmentsHorizontal from '$lib/components/icons/AdjustmentsHorizontal.svelte';
+	import FilterMenu from '$lib/components/workspace/common/FilterMenu.svelte';
+	import FileNavIcon from '$lib/components/chat/FileNav/Icon.svelte';
+	import Plus from '$lib/components/icons/Plus.svelte';
 	import { createNewGroup, getGroups, updateGroupById } from '$lib/apis/groups';
 	import { getUserDefaultPermissions, updateUserDefaultPermissions } from '$lib/apis/users';
 
@@ -29,20 +37,51 @@
 	let groups = [];
 
 	let query = '';
-	let sortBy = 'name';
+	// Ordering is a personal preference, like the Notes page's.
+	let sortKey = localStorage?.groupSortKey === 'members' ? 'members' : 'name';
+	let sortDirection =
+		localStorage?.groupSortDirection === 'asc' || localStorage?.groupSortDirection === 'desc'
+			? localStorage.groupSortDirection
+			: sortKey === 'members'
+				? 'desc'
+				: 'asc';
+	$: if (loaded) {
+		localStorage.groupSortKey = sortKey;
+		localStorage.groupSortDirection = sortDirection;
+	}
+	/** @type {HTMLInputElement} */
+	let searchInputElement;
+	let filters = { permissions: '', members: '', parent: '', models: '', share: '' };
+	$: searching = !!query || Object.values(filters).some(Boolean);
+	$: matches = (/** @type {any} */ group) =>
+		group.path.toLowerCase().includes(query.toLowerCase()) &&
+		(!filters.permissions ||
+			(Object.keys(group.permissions ?? {}).length > 0 ? 'custom' : 'default') ===
+				filters.permissions) &&
+		(!filters.members || ((group.member_count ?? 0) > 0 ? 'some' : 'empty') === filters.members) &&
+		(!filters.parent ||
+			(filters.parent === 'none'
+				? !group.parent_group_id
+				: group.ancestor_ids.includes(filters.parent))) &&
+		(!filters.models ||
+			(group.data?.config?.default_models?.length ? 'custom' : 'inherit') === filters.models) &&
+		(!filters.share || String(group.data?.config?.share ?? 'members') === filters.share);
+	/** @param {keyof typeof filters} key */
+	const setFilter = (key) => (/** @type {string} */ value) =>
+		(filters = { ...filters, [key]: value });
 	let collapsed = new Set();
 	/** @type {any} */
 	let draggedGroup = null;
 	let dropTarget = '';
 	let moving = false;
 
-	$: sortItems = [
-		{ value: 'members', label: $i18n.t('Members') },
-		{ value: 'name', label: $i18n.t('Name') }
-	];
+	const iconButton =
+		'relative flex size-6.5 shrink-0 items-center justify-center rounded-full border border-base-100 bg-base-50/60 text-base-500 transition-colors hover:bg-base-100 hover:text-base-900 aria-expanded:bg-base-100 aria-expanded:text-base-900 dark:border-base-850 dark:bg-base-850/50 dark:text-base-400 dark:hover:bg-base-850 dark:hover:text-base-0 dark:aria-expanded:bg-base-850 dark:aria-expanded:text-base-0';
 
 	/** @type {any[]} */
 	let filteredGroups = [];
+	/** @type {HTMLElement} */
+	let listElement;
 	/** @type {Map<string | null, any[]>} */
 	let children = new Map();
 	$: {
@@ -51,16 +90,19 @@
 			const parent = group.parent_group_id ?? null;
 			children.set(parent, [...(children.get(parent) ?? []), group]);
 		}
+		const direction = sortDirection === 'asc' ? 1 : -1;
 		for (const siblings of children.values()) {
-			siblings.sort((a, b) =>
-				sortBy === 'members'
-					? (b.member_count ?? 0) - (a.member_count ?? 0) || a.name.localeCompare(b.name)
-					: a.name.localeCompare(b.name)
+			siblings.sort(
+				(a, b) =>
+					direction *
+					(sortKey === 'members'
+						? (a.member_count ?? 0) - (b.member_count ?? 0) || a.name.localeCompare(b.name)
+						: a.name.localeCompare(b.name))
 			);
 		}
 		const matching = new Set();
 		for (const group of groups) {
-			if (group.path.toLowerCase().includes(query.toLowerCase())) {
+			if (matches(group)) {
 				matching.add(group.id);
 				for (const id of group.ancestor_ids) matching.add(id);
 			}
@@ -71,7 +113,7 @@
 			const group = pending.pop();
 			if (!matching.has(group.id)) continue;
 			visible.push(group);
-			if (query || !collapsed.has(group.id)) {
+			if (searching || !collapsed.has(group.id)) {
 				pending.push(...[...(children.get(group.id) ?? [])].reverse());
 			}
 		}
@@ -115,9 +157,7 @@
 	};
 
 	$: if (loaded) {
-		adminGroupCount.set(
-			groups.filter((group) => group.path.toLowerCase().includes(query.toLowerCase())).length
-		);
+		adminGroupCount.set(groups.filter(matches).length);
 	}
 
 	/** @type {any} */
@@ -210,79 +250,209 @@
 		/>
 	{/if}
 
-	<div>
-		<div class="sticky top-0 z-10 bg-white dark:bg-gray-900">
-			<div class="flex h-8 flex-1 items-center w-full gap-2">
-				<div class="flex min-w-0 flex-1 items-center">
-					<div class="self-center ml-1 mr-3">
-						<Search className="size-3.5" />
-					</div>
+	<div bind:this={listElement}>
+		<div class="sticky top-0 z-10 bg-base-0 dark:bg-base-900">
+			<div class="flex h-8 items-center gap-1">
+				<label
+					class="flex h-full min-w-0 flex-1 items-center gap-2 px-1 text-base-400 dark:text-base-500"
+				>
+					<FileNavIcon name="search" size={14} class="shrink-0" />
 					<input
-						class="w-full text-sm pr-4 py-1 rounded-r-xl outline-hidden bg-transparent"
+						class="min-w-0 flex-1 bg-transparent text-[0.8125rem] text-base-800 outline-hidden placeholder:text-base-400 dark:text-base-100 dark:placeholder:text-base-500"
+						data-focus-fallback
+						bind:this={searchInputElement}
 						bind:value={query}
+						on:keydown={(event) => {
+							if (event.isComposing || event.keyCode === 229) return;
+							if (event.key !== 'Escape') return;
+							if (query) query = '';
+							else searchInputElement.blur();
+						}}
 						aria-label={$i18n.t('Search Groups')}
 						placeholder={$i18n.t('Search Groups')}
 					/>
 					{#if query}
-						<div class="self-center pl-1.5 translate-y-[0.5px] rounded-l-xl bg-transparent">
-							<button
-								class="py-0.5 rounded-full transition hover:text-gray-900 dark:hover:text-gray-100 text-gray-500 dark:text-gray-400 px-0"
-								aria-label={$i18n.t('Clear search')}
-								on:click={() => {
-									query = '';
-								}}
-							>
-								<XMark className="size-3" strokeWidth="2" />
-							</button>
-						</div>
-					{/if}
-				</div>
-
-				<Select
-					bind:value={sortBy}
-					items={sortItems}
-					placeholder={$i18n.t('Sort')}
-					triggerClass="relative h-8 shrink-0 flex items-center gap-1 px-1.5 py-1.5 bg-transparent rounded-xl text-[0.8125rem] font-normal text-gray-700 transition hover:text-gray-900 dark:text-gray-200 dark:hover:text-gray-100"
-					labelClass="inline-flex h-input outline-hidden bg-transparent truncate placeholder-gray-400 focus:outline-hidden"
-					align="end"
-				>
-					<svelte:fragment slot="trigger" let:selectedLabel>
-						<span
-							class="inline-flex h-input outline-hidden bg-transparent truncate placeholder-gray-400 focus:outline-hidden"
+						<button
+							type="button"
+							class="flex size-4 shrink-0 items-center justify-center rounded-full hover:text-base-700 dark:hover:text-base-200"
+							aria-label={$i18n.t('Clear search')}
+							on:click={() => (query = '')}
 						>
-							{selectedLabel}
-						</span>
-						<ChevronDown className="size-3.5" strokeWidth="2.5" />
-					</svelte:fragment>
+							<XMark className="size-3" strokeWidth="2" />
+						</button>
+					{/if}
+				</label>
 
-					<svelte:fragment slot="item" let:item let:selected>
-						{item.label}
-						<div class="ml-auto {selected ? '' : 'invisible'}">
-							<Check />
-						</div>
-					</svelte:fragment>
-				</Select>
+				<div class="flex shrink-0 items-center gap-1">
+					<FilterMenu
+						sections={[
+							{
+								label: $i18n.t('Permissions'),
+								value: filters.permissions,
+								items: [
+									{ value: 'custom', label: $i18n.t('Custom permissions') },
+									{ value: 'default', label: $i18n.t('Uses defaults') }
+								],
+								onChange: setFilter('permissions')
+							},
+							{
+								label: $i18n.t('Members'),
+								value: filters.members,
+								items: [
+									{ value: 'some', label: $i18n.t('Has members') },
+									{ value: 'empty', label: $i18n.t('Empty') }
+								],
+								onChange: setFilter('members')
+							},
+							...(groups.some((group) => group.parent_group_id)
+								? [
+										{
+											label: $i18n.t('Parent group'),
+											value: filters.parent,
+											items: [
+												{ value: 'none', label: $i18n.t('None') },
+												...groups
+													.filter((group) => children.has(group.id))
+													.map((group) => ({ value: group.id, label: group.path }))
+											],
+											onChange: setFilter('parent')
+										}
+									]
+								: []),
+							{
+								label: $i18n.t('Default models'),
+								value: filters.models,
+								items: [
+									{ value: 'custom', label: $i18n.t('Custom') },
+									{ value: 'inherit', label: $i18n.t('Inherit') }
+								],
+								onChange: setFilter('models')
+							},
+							{
+								label: $i18n.t('Sharing'),
+								value: filters.share,
+								items: [
+									{ value: 'false', label: $i18n.t('No one') },
+									{ value: 'members', label: $i18n.t('Members') },
+									{ value: 'true', label: $i18n.t('Anyone') }
+								],
+								onChange: setFilter('share')
+							}
+						]}
+					/>
 
-				<button
-					class="ml-1 shrink-0 rounded-lg bg-gray-50 px-2.5 py-1 text-xs text-gray-900 transition ring-1 ring-gray-200 hover:bg-gray-100 dark:bg-gray-850 dark:text-gray-100 dark:ring-gray-800 dark:hover:bg-gray-800"
-					on:click={() => {
-						showAddGroupModal = !showAddGroupModal;
-					}}
-				>
-					{$i18n.t('New Group')}
-				</button>
+					<Dropdown align="end">
+						<button
+							type="button"
+							class={iconButton}
+							aria-label={$i18n.t('Display options')}
+							title={$i18n.t('Display options')}
+						>
+							<AdjustmentsHorizontal className="size-3.75" />
+						</button>
+
+						<DropdownMenu slot="content" className="w-48">
+							<DropdownSub contentClass="select-none z-50" maxWidth={320} sideOffset={6}>
+								<button
+									slot="trigger"
+									type="button"
+									class="flex h-[1.6875rem] w-full cursor-pointer select-none items-center gap-2 rounded-xl px-2 text-left text-[0.8125rem] outline-hidden"
+								>
+									<span class="min-w-0 flex-1 truncate text-left">{$i18n.t('Ordering')}</span>
+									<span class="truncate text-base-500 dark:text-base-400"
+										>{sortKey === 'members' ? $i18n.t('Members') : $i18n.t('Name')}</span
+									>
+									<ChevronRight className="size-3.5 shrink-0 text-base-400 rtl:rotate-180" />
+								</button>
+								{#each [['name', 'Name'], ['members', 'Members']] as [value, label]}
+									<button
+										type="button"
+										role="menuitemradio"
+										aria-checked={sortKey === value}
+										on:click={() => {
+											if (sortKey === value) return;
+											sortKey = value;
+											sortDirection = value === 'members' ? 'desc' : 'asc';
+										}}
+									>
+										<span class="flex-1 text-left">{$i18n.t(label)}</span>
+										{#if sortKey === value}<Check className="size-3! shrink-0" />{/if}
+									</button>
+								{/each}
+								<hr class="border-base-50/30 dark:border-base-800/30" />
+								{#each [['asc', 'Ascending'], ['desc', 'Descending']] as [value, label]}
+									<button
+										type="button"
+										role="menuitemradio"
+										aria-checked={sortDirection === value}
+										on:click={() => (sortDirection = value)}
+									>
+										<span class="flex-1 text-left">{$i18n.t(label)}</span>
+										{#if sortDirection === value}<Check className="size-3! shrink-0" />{/if}
+									</button>
+								{/each}
+							</DropdownSub>
+						</DropdownMenu>
+					</Dropdown>
+
+					<button
+						type="button"
+						class={iconButton}
+						aria-label={$i18n.t('New Group')}
+						title={$i18n.t('New Group')}
+						on:click={() => {
+							showAddGroupModal = !showAddGroupModal;
+						}}
+					>
+						<Plus className="size-3.5" strokeWidth="2" />
+					</button>
+				</div>
 			</div>
 		</div>
 
+		{#if !searching}
+			<div
+				class="mt-2 flex items-center rounded-xl transition hover:bg-base-50/60 dark:hover:bg-base-900"
+			>
+				<span class="w-6 shrink-0"></span>
+				<button
+					type="button"
+					class="group flex min-w-0 flex-1 cursor-pointer items-center gap-3 px-1.5 py-1.5 text-left"
+					aria-haspopup="dialog"
+					on:click={() => (showDefaultPermissionsModal = true)}
+				>
+					<div class="flex min-w-0 flex-1 items-center gap-3 pl-1">
+						<div
+							class="shrink-0 text-sm font-normal text-base-900 group-hover:underline dark:text-base-100"
+						>
+							{$i18n.t('Everyone')}
+						</div>
+						<div class="hidden min-w-0 items-center gap-1.5 text-xs text-base-500 sm:flex">
+							<div class="line-clamp-1 min-w-0">
+								{$i18n.t('applies to all users with the "user" role')}
+							</div>
+							<div class="shrink-0 text-base-300 dark:text-base-700">/</div>
+							<div class="shrink-0">{$i18n.t('Default permissions')}</div>
+						</div>
+					</div>
+					<div
+						class="shrink-0 px-1.5 text-xs text-base-500 transition group-hover:text-base-800 dark:text-base-400 dark:group-hover:text-base-200"
+					>
+						{$i18n.t('Edit')}
+					</div>
+				</button>
+			</div>
+		{/if}
+
 		{#if filteredGroups.length !== 0}
-			<div class="mt-2" aria-label={$i18n.t('Group hierarchy')}>
+			<div class={searching ? 'mt-2' : ''} aria-label={$i18n.t('Group hierarchy')}>
 				{#each filteredGroups as group (group.id)}
 					<div
 						role="group"
 						aria-label={group.name}
 						class="relative flex items-center rounded-xl transition {dropTarget === group.id
-							? 'bg-gray-100/40 dark:bg-gray-800/30'
-							: 'hover:bg-gray-50/60 dark:hover:bg-gray-900'} {draggedGroup?.id === group.id
+							? 'bg-base-100/40 dark:bg-base-800/30'
+							: 'hover:bg-base-50/60 dark:hover:bg-base-900'} {draggedGroup?.id === group.id
 							? 'opacity-40'
 							: ''}"
 						style:padding-left={`${Math.min(group.ancestor_ids.length, 8) * 20}px`}
@@ -305,18 +475,18 @@
 						{#each group.ancestor_ids.slice(0, 8) as ancestorId, depth}
 							<span
 								aria-hidden="true"
-								class="pointer-events-none absolute top-0 bottom-0 border-l border-gray-100 dark:border-gray-900"
+								class="pointer-events-none absolute top-0 bottom-0 border-l border-base-100 dark:border-base-900"
 								style:left={`${depth * 20 + 11}px`}
 							></span>
 						{/each}
 						{#if children.has(group.id)}
 							<button
 								type="button"
-								class="z-10 flex size-6 shrink-0 items-center justify-center rounded-md text-gray-500 hover:text-gray-900 dark:hover:text-gray-100"
+								class="z-10 flex size-6 shrink-0 items-center justify-center rounded-md text-base-500 hover:text-base-900 dark:hover:text-base-100"
 								aria-label={collapsed.has(group.id)
 									? $i18n.t('Expand {{name}}', { name: group.name })
 									: $i18n.t('Collapse {{name}}', { name: group.name })}
-								aria-expanded={!!query || !collapsed.has(group.id)}
+								aria-expanded={searching || !collapsed.has(group.id)}
 								on:click={() => {
 									collapsed.has(group.id) ? collapsed.delete(group.id) : collapsed.add(group.id);
 									collapsed = new Set(collapsed);
@@ -324,7 +494,7 @@
 							>
 								<div
 									class="transition-transform"
-									class:rotate-90={!!query || !collapsed.has(group.id)}
+									class:rotate-90={searching || !collapsed.has(group.id)}
 								>
 									<ChevronRight className="size-3.5" />
 								</div>
@@ -334,6 +504,8 @@
 							<GroupItem
 								{group}
 								{groups}
+								open={group.id === openGroupId}
+								onDeleted={() => withListFocus(listElement, group.id, setGroups)}
 								{setGroups}
 								{updateGroup}
 								{defaultPermissions}
@@ -357,8 +529,8 @@
 						role="region"
 						aria-label={$i18n.t('Move to top level')}
 						class="mt-1 rounded-lg px-3 py-2 text-xs transition {dropTarget === 'root'
-							? 'bg-gray-100/40 text-gray-500 dark:bg-gray-800/30 dark:text-gray-400'
-							: 'text-gray-400 dark:text-gray-500'}"
+							? 'bg-base-100/40 text-base-500 dark:bg-base-800/30 dark:text-base-400'
+							: 'text-base-400 dark:text-base-500'}"
 						on:dragover={(event) => {
 							if (canDrop(null)) {
 								event.preventDefault();
@@ -376,44 +548,14 @@
 			</div>
 		{:else}
 			<div class="flex w-full flex-col items-center justify-center py-16 pb-24">
-				<div class="max-w-sm text-center text-gray-900 dark:text-gray-100">
+				<div class="max-w-sm text-center text-base-900 dark:text-base-100">
 					<div class="mb-1.5 text-sm">{$i18n.t('No groups found')}</div>
-					<div class="text-center text-xs leading-5 text-gray-500">
+					<div class="text-center text-xs leading-5 text-base-500">
 						{$i18n.t('Use groups to organize your users and assign permissions.')}
 					</div>
 				</div>
 			</div>
 		{/if}
-
-		<hr class="my-1 border-gray-50 dark:border-gray-850/40" />
-
-		<button
-			class="group flex cursor-pointer text-left w-full px-2.5 py-2"
-			aria-haspopup="dialog"
-			on:click={() => {
-				showDefaultPermissionsModal = true;
-			}}
-		>
-			<div class="w-full">
-				<div class="flex items-center gap-3">
-					<div class="flex min-w-0 flex-1 flex-col gap-0.5 pl-1">
-						<div class="text-sm font-normal text-gray-900 group-hover:underline dark:text-gray-100">
-							{$i18n.t('Default permissions')}
-						</div>
-
-						<div class="line-clamp-1 text-xs text-gray-500">
-							{$i18n.t('applies to all users with the "user" role')}
-						</div>
-					</div>
-
-					<div
-						class="shrink-0 px-1.5 text-xs text-gray-500 transition group-hover:text-gray-800 dark:text-gray-400 dark:group-hover:text-gray-200"
-					>
-						{$i18n.t('Edit')}
-					</div>
-				</div>
-			</div>
-		</button>
 	</div>
 
 	{#if showDefaultPermissionsModal}

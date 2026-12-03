@@ -10,6 +10,7 @@ from open_webui.models.knowledge import Knowledges
 from open_webui.models.models import Models
 from open_webui.models.notes import NoteModel, Notes, get_note_files
 from open_webui.models.users import UserModel, Users
+from open_webui.utils.access_control.notes import has_note_access
 from sqlalchemy.ext.asyncio import AsyncSession
 
 log = logging.getLogger(__name__)
@@ -58,7 +59,7 @@ async def has_access_to_file(
     - Knowledge bases (ownership or access grants)
     - Shared workspace models that attach the file directly
     - Channels the user is a member of
-    - Shared chats
+    - Shared chats where the file owner owns the chat or attached the file (read only)
     - Shared notes whose owner owns the attached file (read only)
 
     NOTE: This does NOT check direct file ownership — callers should check
@@ -76,7 +77,7 @@ async def has_access_to_file(
     # Check if the file is associated with any knowledge bases the user has access to.
     # An object (knowledge base or workspace model) confers write/delete on a file only when
     # the object's OWNER owns that file; otherwise a read-only file laundered into an object
-    # the user controls would gain write/delete on it (CWE-863). Read access is unaffected.
+    # the user controls would gain write/delete on it (CWE-863). Knowledge base read is unaffected.
     knowledge_bases = await Knowledges.get_knowledges_by_file_id(file_id, db=db)
     if user_group_ids is None:
         user_group_ids = {
@@ -102,7 +103,7 @@ async def has_access_to_file(
         return True
 
     # Check if the file is associated with any chats the user has access to
-    shared_chat_ids = await Chats.get_shared_chat_ids_by_file_id(file_id, db=db)
+    shared_chat_ids = await Chats.get_shared_chat_ids_by_file_id(file_id, owner_id=file.user_id, db=db)
     if access_type == 'read' and shared_chat_ids:
         accessible_ids = await AccessGrants.get_accessible_resource_ids(
             user_id=user.id,
@@ -130,12 +131,16 @@ async def has_access_to_file(
             db=db,
         ):
             return True
+        for note_id in note_ids:
+            note = await Notes.get_note_by_id(note_id, db=db)
+            if note and note.folder_id and await has_note_access(user.id, note, 'read', db):
+                return True
 
     # Check if the file is directly attached to a shared workspace model (per the ownership
-    # note above, model write is conferred only for files the model owner owns).
-    model_owners = await Models.get_model_owner_ids_by_file_id(file.id, db=db, include_background=access_type == 'read')
-    if access_type != 'read':
-        model_owners = {model_id: owner_id for model_id, owner_id in model_owners.items() if owner_id == file.user_id}
+    # note above, model access is conferred only for files the model owner owns).
+    model_owners = await Models.get_model_owner_ids_by_file_id(
+        file.id, owner_id=file.user_id, db=db, include_background=access_type == 'read'
+    )
     if user.id in model_owners.values():
         return True
 
@@ -177,12 +182,18 @@ async def get_accessible_folder_files(
             group.id for group in await Groups.get_groups_by_member_id(user.id, db=db, include_inherited=True)
         }
 
+    file_owner_ids = await Files.get_owner_ids_by_file_ids(
+        [entry.get('id') for entry in entries if entry.get('type') == 'file' and isinstance(entry.get('id'), str)],
+        db=db,
+    )
+
     accessible: list[dict] = []
     for entry in entries:
         entry_type = entry.get('type')
         entry_id = entry.get('id')
         if entry_type == 'file':
-            if await has_access_to_file(entry_id, 'read', user, db=db, user_group_ids=user_group_ids):
+            is_own_file = isinstance(entry_id, str) and file_owner_ids.get(entry_id) == user.id
+            if is_own_file or await has_access_to_file(entry_id, 'read', user, db=db, user_group_ids=user_group_ids):
                 accessible.append(entry)
         elif entry_type == 'collection':
             if await Knowledges.check_access_by_user_id(
@@ -190,19 +201,8 @@ async def get_accessible_folder_files(
             ):
                 accessible.append(entry)
         elif entry_type == 'note':
-            # Owner has no self-grant (notes are private by default), so check ownership too.
             note = await Notes.get_note_by_id(entry_id, db=db)
-            if note and (
-                note.user_id == user.id
-                or await AccessGrants.has_access(
-                    user_id=user.id,
-                    resource_type='note',
-                    resource_id=entry_id,
-                    permission='read',
-                    user_group_ids=user_group_ids,
-                    db=db,
-                )
-            ):
+            if note and await has_note_access(user.id, note, 'read', db):
                 accessible.append(entry)
     return accessible
 

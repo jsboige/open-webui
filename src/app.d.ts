@@ -35,6 +35,8 @@ declare global {
 		interface PageState {
 			inbox?: boolean;
 			inboxUserId?: string;
+			tab?: string;
+			settings?: boolean;
 		}
 		// interface Error {}
 		// interface Locals {}

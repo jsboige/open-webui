@@ -339,3 +339,4 @@ playwright-report/
 
 # Local temporary fixtures and screenshots
 /tmp/
+/artifacts/

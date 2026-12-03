@@ -95,6 +95,7 @@ class InterfaceSettings(BaseModel):
     renderMarkdownInUserMessages: bool | None = None
     renderMarkdownInAssistantMessages: bool | None = None
     expandDetails: bool | None = None
+    collapseIntermediateSteps: bool | None = None
     chatHoverPreview: bool | None = None
     renderMarkdownInPreviews: bool | None = None
     chatBubble: bool | None = None
@@ -109,7 +110,7 @@ class InterfaceSettings(BaseModel):
     iframeSandboxAllowSameOrigin: bool | None = None
     iframeSandboxAllowForms: bool | None = None
     iframeSandboxAllowDownloads: bool | None = None
-    terminalPreviewAllowSameOrigin: bool | None = None
+    machinePreviewAllowSameOrigin: bool | None = None
     stylizedPdfExport: bool | None = None
     hapticFeedback: bool | None = None
     ctrlEnterToSend: bool | None = None
@@ -119,7 +120,7 @@ class InterfaceSettings(BaseModel):
 
     landingPageMode: Literal['', 'chat'] | None = None
     chatDirection: Literal['LTR', 'RTL', 'auto'] | None = None
-    terminalFileDisplay: Literal['sidebar', 'inline'] | None = None
+    machineFileDisplay: Literal['sidebar', 'inline'] | None = None
     defaultUploadContext: Literal['full', 'focused'] | None = None
     webSearch: Literal['always'] | None = None
     models: list[str] | None = None
@@ -129,6 +130,20 @@ class InterfaceSettings(BaseModel):
     title: InterfaceTitleSettings | None = None
     imageCompressionSize: InterfaceImageCompressionSize | None = None
     floatingActionButtons: list[InterfaceFloatingActionButton] | None = None
+
+    @model_validator(mode='before')
+    @classmethod
+    def _former_machine_keys(cls, data):
+        # Settings named before Terminals became Machines.
+        if isinstance(data, dict) and ('terminalFileDisplay' in data or 'terminalPreviewAllowSameOrigin' in data):
+            data = {**data}
+            for old, new in (
+                ('terminalFileDisplay', 'machineFileDisplay'),
+                ('terminalPreviewAllowSameOrigin', 'machinePreviewAllowSameOrigin'),
+            ):
+                if old in data:
+                    data.setdefault(new, data.pop(old))
+        return data
 
 
 class UserSettings(BaseModel):
@@ -270,6 +285,13 @@ class UpdateProfileForm(BaseModel):
     gender: str | None = None
     date_of_birth: datetime.date | None = None
 
+    @field_validator('date_of_birth')
+    @classmethod
+    def check_date_of_birth(cls, v: datetime.date | None) -> datetime.date | None:
+        if v is not None and v > datetime.datetime.now(datetime.timezone.utc).date():
+            raise ValueError('Birth date cannot be in the future')
+        return v
+
     @field_validator('profile_image_url')
     @classmethod
     def check_profile_image_url(cls, v: str) -> str:
@@ -305,6 +327,7 @@ class UserInfoResponse(UserStatus):
     name: str
     email: str
     role: str
+    profile_banner_image_url: str | None = None
     bio: str | None = None
     last_active_at: int | None = None
     timezone: str | None = None
@@ -507,6 +530,8 @@ class UsersTable:
             if order_by == 'created_at':
                 stmt = stmt.order_by(User.created_at.asc() if direction == 'asc' else User.created_at.desc())
 
+            stmt = stmt.order_by(User.id)
+
             count_result = await session.execute(select(func.count()).select_from(stmt.subquery()))
             total = count_result.scalar()
 
@@ -656,6 +681,8 @@ class UsersTable:
                     stmt = stmt.order_by(User.role.desc())
             elif not filter:
                 stmt = stmt.order_by(User.created_at.desc())
+
+            stmt = stmt.order_by(User.id)
 
             # Count BEFORE pagination
             count_result = await session.execute(select(func.count()).select_from(stmt.subquery()))
@@ -863,6 +890,12 @@ class UsersTable:
             from open_webui.models.chat_views import ChatViewState
 
             await session.execute(delete(ChatViewState).where(ChatViewState.user_id == id))
+            from open_webui.models.folder_views import FolderViewState
+
+            await session.execute(delete(FolderViewState).where(FolderViewState.user_id == id))
+            from open_webui.models.access_grants import AccessGrant
+
+            await session.execute(delete(AccessGrant).filter_by(principal_type='user', principal_id=id))
             await session.execute(delete(User).where(User.id == id))
             await session.commit()
             return True

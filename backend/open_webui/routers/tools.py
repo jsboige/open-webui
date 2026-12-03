@@ -32,6 +32,7 @@ from open_webui.models.tools import (
     Tools,
     ToolUserResponse,
 )
+from open_webui.utils.tools import get_tether_tool_servers
 from open_webui.utils.access_control import (
     filter_allowed_access_grants,
     has_connection_access,
@@ -42,14 +43,15 @@ from open_webui.utils.auth import get_admin_user, get_verified_user
 from open_webui.utils.mcp.apps import app_csp, ui_resource_uri, verify_app_binding
 from open_webui.utils.mcp.client import tool_visible_to
 from open_webui.utils.misc import is_string_allowed
+from open_webui.utils.oauth import get_system_oauth_token
 from open_webui.utils.plugin import (
     get_tool_contents_cache,
     get_tool_module_from_cache,
     get_tools_cache,
     load_tool_module_by_id,
-    replace_imports,
     resolve_valves_schema_options,
     set_tool_module_in_cache,
+    upgrade_source,
 )
 from open_webui.utils.tools import connect_mcp_server, get_tool_servers
 from open_webui.utils.tools import get_tool_specs as get_local_tool_specs
@@ -115,6 +117,23 @@ async def get_tools(
                 )
             )
 
+    # Tool servers that forward the user's SSO token fail once that SSO session is gone.
+    # Only flag them for browsers signed in through SSO, where signing in again fixes it.
+    oauth_session_expired = (
+        ENABLE_TOOL_SERVERS
+        and 'oauth_session_id' in request.cookies
+        and any(
+            connection.get('auth_type') == 'system_oauth' and (connection.get('config') or {}).get('enable')
+            for connection in await Config.get('tool_server.connections', [])
+        )
+        and await get_system_oauth_token(request, user) is None
+    )
+
+    def get_system_oauth_status(auth_type: str) -> dict:
+        if auth_type == 'system_oauth' and oauth_session_expired:
+            return {'authenticated': False, 'auth_type': 'system_oauth'}
+        return {}
+
     # OpenAPI Tool Servers
     server_connections = {}
     for server in await get_tool_servers(request):
@@ -150,6 +169,7 @@ async def get_tools(
                     ],
                     'updated_at': int(time.time()),
                     'created_at': int(time.time()),
+                    **get_system_oauth_status(connection.get('auth_type')),
                 }
             )
         )
@@ -178,7 +198,7 @@ async def get_tools(
                     **{
                         'id': tool_id,
                         'user_id': tool_id,
-                        'name': info.get('name', 'MCP Tool Server'),
+                        'name': info.get('name') or 'MCP Tool Server',
                         'meta': {
                             'description': info.get('description', ''),
                         },
@@ -191,6 +211,7 @@ async def get_tools(
                             if auth_type in ('oauth_2.1', 'oauth_2.1_static')
                             else {}
                         ),
+                        **get_system_oauth_status(auth_type),
                     }
                 )
             )
@@ -206,6 +227,31 @@ async def get_tools(
                 user_group_ids,
             )
         ]
+
+    # Tool servers the user added in Tether, reached through it.
+    for server in await get_tether_tool_servers(user):
+        tools.append(
+            ToolUserResponse(
+                id=f'server:tether:{server["id"]}',
+                user_id=user.id,
+                name=server['name'],
+                meta={'description': ''},
+                updated_at=int(time.time()),
+                created_at=int(time.time()),
+            )
+        )
+
+    for server in await get_tether_tool_servers(user, 'mcp'):
+        tools.append(
+            ToolUserResponse(
+                id=f'server:mcp:tether:{server["id"]}',
+                user_id=user.id,
+                name=server['name'],
+                meta={'description': ''},
+                updated_at=int(time.time()),
+                created_at=int(time.time()),
+            )
+        )
 
     if query:
         q = query.casefold()
@@ -538,7 +584,7 @@ async def create_new_tools(
                 resource_type='tool',
             )
 
-            form_data.content = replace_imports(form_data.content)
+            form_data.content = upgrade_source(form_data.content)
             tool_module, frontmatter, source_module = await load_tool_module_by_id(
                 form_data.id, content=form_data.content
             )
@@ -675,7 +721,7 @@ async def _update_tool(request, id, form_data, user, db, version_id=None):
 
     try:
         if version_id is None:
-            form_data.content = replace_imports(form_data.content)
+            form_data.content = upgrade_source(form_data.content)
         tool_module, frontmatter, source_module = await load_tool_module_by_id(id, content=form_data.content)
         form_data.meta.manifest = frontmatter
         form_data.meta.has_user_valves = hasattr(tool_module, 'UserValves')
