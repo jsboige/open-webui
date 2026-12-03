@@ -3,44 +3,42 @@ import time
 import uuid
 from typing import Optional
 
-from sqlalchemy.orm import Session
-from open_webui.internal.db import Base, get_db_context
-
+from open_webui.internal.db import Base, get_async_db_context
 from pydantic import BaseModel, ConfigDict
-from sqlalchemy import BigInteger, Column, Text, UniqueConstraint, or_, and_
+from sqlalchemy import BigInteger, Column, Text, UniqueConstraint, and_, delete, or_, select
 from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.ext.asyncio import AsyncSession
 
 log = logging.getLogger(__name__)
 
+PRINCIPAL_TYPE_ANYONE = 'anyone'
+PRINCIPAL_TYPE_GROUP = 'group'
+PRINCIPAL_TYPE_USER = 'user'
+WILDCARD_PRINCIPAL_ID = '*'
 
-####################
+
 # AccessGrant DB Schema
-####################
 
 
 class AccessGrant(Base):
-    __tablename__ = "access_grant"
+    __tablename__ = 'access_grant'
 
     id = Column(Text, primary_key=True)
-    resource_type = Column(
-        Text, nullable=False
-    )  # "knowledge", "model", "prompt", "tool", "note", "channel", "file"
+    resource_type = Column(Text, nullable=False)  # "knowledge", "model", "prompt", "tool", "note", "channel", "file"
     resource_id = Column(Text, nullable=False)
-    principal_type = Column(Text, nullable=False)  # "user" or "group"
-    principal_id = Column(
-        Text, nullable=False
-    )  # user_id, group_id, or "*" (wildcard for public)
+    principal_type = Column(Text, nullable=False)  # "user", "group", or "anyone"
+    principal_id = Column(Text, nullable=False)  # user_id, group_id, or "*" (wildcard for public)
     permission = Column(Text, nullable=False)  # "read" or "write"
     created_at = Column(BigInteger, nullable=False)
 
     __table_args__ = (
         UniqueConstraint(
-            "resource_type",
-            "resource_id",
-            "principal_type",
-            "principal_id",
-            "permission",
-            name="uq_access_grant_grant",
+            'resource_type',
+            'resource_id',
+            'principal_type',
+            'principal_id',
+            'permission',
+            name='uq_access_grant_grant',
         ),
     )
 
@@ -66,7 +64,7 @@ class AccessGrantResponse(BaseModel):
     permission: str
 
     @classmethod
-    def from_grant(cls, grant: "AccessGrantModel") -> "AccessGrantResponse":
+    def from_grant(cls, grant: 'AccessGrantModel') -> 'AccessGrantResponse':
         return cls(
             id=grant.id,
             principal_type=grant.principal_type,
@@ -75,9 +73,7 @@ class AccessGrantResponse(BaseModel):
         )
 
 
-####################
 # Conversion utilities
-####################
 
 
 def access_control_to_grants(
@@ -100,14 +96,14 @@ def access_control_to_grants(
     if access_control is None:
         # NULL → public read (user:* for read)
         # Exception: files with NULL are private (owner-only), no grants needed
-        if resource_type != "file":
+        if resource_type != 'file':
             grants.append(
                 {
-                    "resource_type": resource_type,
-                    "resource_id": resource_id,
-                    "principal_type": "user",
-                    "principal_id": "*",
-                    "permission": "read",
+                    'resource_type': resource_type,
+                    'resource_id': resource_id,
+                    'principal_type': 'user',
+                    'principal_id': '*',
+                    'permission': 'read',
                 }
             )
         return grants
@@ -117,30 +113,30 @@ def access_control_to_grants(
         return grants
 
     # Parse structured permissions
-    for permission in ["read", "write"]:
+    for permission in ['read', 'write']:
         perm_data = access_control.get(permission, {})
         if not perm_data:
             continue
 
-        for group_id in perm_data.get("group_ids", []):
+        for group_id in perm_data.get('group_ids', []):
             grants.append(
                 {
-                    "resource_type": resource_type,
-                    "resource_id": resource_id,
-                    "principal_type": "group",
-                    "principal_id": group_id,
-                    "permission": permission,
+                    'resource_type': resource_type,
+                    'resource_id': resource_id,
+                    'principal_type': 'group',
+                    'principal_id': group_id,
+                    'permission': permission,
                 }
             )
 
-        for user_id in perm_data.get("user_ids", []):
+        for user_id in perm_data.get('user_ids', []):
             grants.append(
                 {
-                    "resource_type": resource_type,
-                    "resource_id": resource_id,
-                    "principal_type": "user",
-                    "principal_id": user_id,
-                    "permission": permission,
+                    'resource_type': resource_type,
+                    'resource_id': resource_id,
+                    'principal_type': 'user',
+                    'principal_id': user_id,
+                    'permission': permission,
                 }
             )
 
@@ -164,27 +160,25 @@ def normalize_access_grants(access_grants: Optional[list]) -> list[dict]:
         if not isinstance(grant, dict):
             continue
 
-        principal_type = grant.get("principal_type")
-        principal_id = grant.get("principal_id")
-        permission = grant.get("permission")
+        principal_type = grant.get('principal_type')
+        principal_id = grant.get('principal_id')
+        permission = grant.get('permission')
 
-        if principal_type not in ("user", "group"):
+        if principal_type not in (PRINCIPAL_TYPE_USER, PRINCIPAL_TYPE_GROUP, PRINCIPAL_TYPE_ANYONE):
             continue
-        if permission not in ("read", "write"):
+        if permission not in ('read', 'write'):
             continue
         if not isinstance(principal_id, str) or not principal_id:
+            continue
+        if principal_type == PRINCIPAL_TYPE_ANYONE and (principal_id != WILDCARD_PRINCIPAL_ID or permission != 'read'):
             continue
 
         key = (principal_type, principal_id, permission)
         deduped[key] = {
-            "id": (
-                grant.get("id")
-                if isinstance(grant.get("id"), str) and grant.get("id")
-                else str(uuid.uuid4())
-            ),
-            "principal_type": principal_type,
-            "principal_id": principal_id,
-            "permission": permission,
+            'id': (grant.get('id') if isinstance(grant.get('id'), str) and grant.get('id') else str(uuid.uuid4())),
+            'principal_type': principal_type,
+            'principal_id': principal_id,
+            'permission': permission,
         }
 
     return list(deduped.values())
@@ -196,9 +190,37 @@ def has_public_read_access_grant(access_grants: Optional[list]) -> bool:
     """
     for grant in normalize_access_grants(access_grants):
         if (
-            grant["principal_type"] == "user"
-            and grant["principal_id"] == "*"
-            and grant["permission"] == "read"
+            grant['principal_type'] == PRINCIPAL_TYPE_USER
+            and grant['principal_id'] == WILDCARD_PRINCIPAL_ID
+            and grant['permission'] == 'read'
+        ):
+            return True
+    return False
+
+
+def has_public_write_access_grant(access_grants: Optional[list]) -> bool:
+    """
+    Returns True when a direct grant list includes wildcard public-write.
+    """
+    for grant in normalize_access_grants(access_grants):
+        if (
+            grant['principal_type'] == PRINCIPAL_TYPE_USER
+            and grant['principal_id'] == WILDCARD_PRINCIPAL_ID
+            and grant['permission'] == 'write'
+        ):
+            return True
+    return False
+
+
+def has_anyone_read_access_grant(access_grants: Optional[list]) -> bool:
+    """
+    Returns True when a direct grant list includes no-auth anyone-read.
+    """
+    for grant in normalize_access_grants(access_grants):
+        if (
+            grant['principal_type'] == PRINCIPAL_TYPE_ANYONE
+            and grant['principal_id'] == WILDCARD_PRINCIPAL_ID
+            and grant['permission'] == 'read'
         ):
             return True
     return False
@@ -209,7 +231,7 @@ def has_user_access_grant(access_grants: Optional[list]) -> bool:
     Returns True when a direct grant list includes any non-wildcard user grant.
     """
     for grant in normalize_access_grants(access_grants):
-        if grant["principal_type"] == "user" and grant["principal_id"] != "*":
+        if grant['principal_type'] == PRINCIPAL_TYPE_USER and grant['principal_id'] != WILDCARD_PRINCIPAL_ID:
             return True
     return False
 
@@ -225,19 +247,25 @@ def strip_user_access_grants(access_grants: Optional[list]) -> list:
         grant
         for grant in access_grants
         if not (
-            (
-                grant.get("principal_type")
-                if isinstance(grant, dict)
-                else getattr(grant, "principal_type", None)
-            )
-            == "user"
-            and (
-                grant.get("principal_id")
-                if isinstance(grant, dict)
-                else getattr(grant, "principal_id", None)
-            )
-            != "*"
+            (grant.get('principal_type') if isinstance(grant, dict) else getattr(grant, 'principal_type', None))
+            == PRINCIPAL_TYPE_USER
+            and (grant.get('principal_id') if isinstance(grant, dict) else getattr(grant, 'principal_id', None))
+            != WILDCARD_PRINCIPAL_ID
         )
+    ]
+
+
+def strip_anyone_access_grants(access_grants: Optional[list]) -> list:
+    """
+    Remove no-auth anyone grants from the list.
+    """
+    if not access_grants:
+        return []
+    return [
+        grant
+        for grant in access_grants
+        if (grant.get('principal_type') if isinstance(grant, dict) else getattr(grant, 'principal_type', None))
+        != PRINCIPAL_TYPE_ANYONE
     ]
 
 
@@ -260,29 +288,25 @@ def grants_to_access_control(grants: list) -> Optional[dict]:
         return {}  # No grants = private/owner-only
 
     result = {
-        "read": {"group_ids": [], "user_ids": []},
-        "write": {"group_ids": [], "user_ids": []},
+        'read': {'group_ids': [], 'user_ids': []},
+        'write': {'group_ids': [], 'user_ids': []},
     }
 
     is_public = False
     for grant in grants:
-        if (
-            grant.principal_type == "user"
-            and grant.principal_id == "*"
-            and grant.permission == "read"
-        ):
+        if grant.principal_type == 'user' and grant.principal_id == '*' and grant.permission == 'read':
             is_public = True
             continue  # Don't add wildcard to user_ids list
 
-        if grant.permission not in ("read", "write"):
+        if grant.permission not in ('read', 'write'):
             continue
 
-        if grant.principal_type == "group":
-            if grant.principal_id not in result[grant.permission]["group_ids"]:
-                result[grant.permission]["group_ids"].append(grant.principal_id)
-        elif grant.principal_type == "user":
-            if grant.principal_id not in result[grant.permission]["user_ids"]:
-                result[grant.permission]["user_ids"].append(grant.principal_id)
+        if grant.principal_type == 'group':
+            if grant.principal_id not in result[grant.permission]['group_ids']:
+                result[grant.permission]['group_ids'].append(grant.principal_id)
+        elif grant.principal_type == 'user':
+            if grant.principal_id not in result[grant.permission]['user_ids']:
+                result[grant.permission]['user_ids'].append(grant.principal_id)
 
     if is_public:
         return None  # Public read access
@@ -290,35 +314,32 @@ def grants_to_access_control(grants: list) -> Optional[dict]:
     return result
 
 
-####################
 # Table Operations
-####################
 
 
 class AccessGrantsTable:
-    def grant_access(
+    async def grant_access(
         self,
         resource_type: str,
         resource_id: str,
         principal_type: str,
         principal_id: str,
         permission: str,
-        db: Optional[Session] = None,
+        db: Optional[AsyncSession] = None,
     ) -> Optional[AccessGrantModel]:
         """Add a single access grant. Idempotent (ignores duplicates)."""
-        with get_db_context(db) as db:
+        async with get_async_db_context(db) as db:
             # Check for existing grant
-            existing = (
-                db.query(AccessGrant)
-                .filter_by(
+            result = await db.execute(
+                select(AccessGrant).filter_by(
                     resource_type=resource_type,
                     resource_id=resource_id,
                     principal_type=principal_type,
                     principal_id=principal_id,
                     permission=permission,
                 )
-                .first()
             )
+            existing = result.scalars().first()
             if existing:
                 return AccessGrantModel.model_validate(existing)
 
@@ -332,76 +353,71 @@ class AccessGrantsTable:
                 created_at=int(time.time()),
             )
             db.add(grant)
-            db.commit()
-            db.refresh(grant)
+            await db.commit()
             return AccessGrantModel.model_validate(grant)
 
-    def revoke_access(
+    async def revoke_access(
         self,
         resource_type: str,
         resource_id: str,
         principal_type: str,
         principal_id: str,
         permission: str,
-        db: Optional[Session] = None,
+        db: Optional[AsyncSession] = None,
     ) -> bool:
         """Remove a single access grant."""
-        with get_db_context(db) as db:
-            deleted = (
-                db.query(AccessGrant)
-                .filter_by(
+        async with get_async_db_context(db) as db:
+            result = await db.execute(
+                delete(AccessGrant).filter_by(
                     resource_type=resource_type,
                     resource_id=resource_id,
                     principal_type=principal_type,
                     principal_id=principal_id,
                     permission=permission,
                 )
-                .delete()
             )
-            db.commit()
-            return deleted > 0
+            await db.commit()
+            return result.rowcount > 0
 
-    def revoke_all_access(
+    async def revoke_all_access(
         self,
         resource_type: str,
         resource_id: str,
-        db: Optional[Session] = None,
+        db: Optional[AsyncSession] = None,
     ) -> int:
         """Remove all access grants for a resource."""
-        with get_db_context(db) as db:
-            deleted = (
-                db.query(AccessGrant)
-                .filter_by(
+        async with get_async_db_context(db) as db:
+            result = await db.execute(
+                delete(AccessGrant).filter_by(
                     resource_type=resource_type,
                     resource_id=resource_id,
                 )
-                .delete()
             )
-            db.commit()
-            return deleted
+            await db.commit()
+            return result.rowcount
 
-    def set_access_control(
+    async def set_access_control(
         self,
         resource_type: str,
         resource_id: str,
         access_control: Optional[dict],
-        db: Optional[Session] = None,
+        db: Optional[AsyncSession] = None,
     ) -> list[AccessGrantModel]:
         """
         Replace all grants for a resource from an access_control JSON dict.
         This is the primary bridge for backward compat with the frontend.
         """
-        with get_db_context(db) as db:
+        async with get_async_db_context(db) as db:
             # Delete all existing grants for this resource
-            db.query(AccessGrant).filter_by(
-                resource_type=resource_type,
-                resource_id=resource_id,
-            ).delete()
+            await db.execute(
+                delete(AccessGrant).filter_by(
+                    resource_type=resource_type,
+                    resource_id=resource_id,
+                )
+            )
 
             # Convert JSON to grant dicts
-            grant_dicts = access_control_to_grants(
-                resource_type, resource_id, access_control
-            )
+            grant_dicts = access_control_to_grants(resource_type, resource_id, access_control)
 
             # Insert new grants
             results = []
@@ -414,118 +430,142 @@ class AccessGrantsTable:
                 db.add(grant)
                 results.append(grant)
 
-            db.commit()
+            await db.commit()
 
             return [AccessGrantModel.model_validate(g) for g in results]
 
-    def set_access_grants(
+    async def set_access_grants(
         self,
         resource_type: str,
         resource_id: str,
         access_grants: Optional[list],
-        db: Optional[Session] = None,
+        db: Optional[AsyncSession] = None,
     ) -> list[AccessGrantModel]:
         """
         Replace all grants for a resource from a direct access_grants list.
         """
-        with get_db_context(db) as db:
-            db.query(AccessGrant).filter_by(
-                resource_type=resource_type,
-                resource_id=resource_id,
-            ).delete()
-
-            normalized_grants = normalize_access_grants(access_grants)
-
-            results = []
-            for grant_dict in normalized_grants:
-                grant = AccessGrant(
-                    id=str(uuid.uuid4()),
-                    resource_type=resource_type,
-                    resource_id=resource_id,
-                    principal_type=grant_dict["principal_type"],
-                    principal_id=grant_dict["principal_id"],
-                    permission=grant_dict["permission"],
-                    created_at=int(time.time()),
-                )
-                db.add(grant)
-                results.append(grant)
-
-            db.commit()
+        async with get_async_db_context(db) as db:
+            results = await self.replace_access_grants(db, resource_type, resource_id, access_grants)
+            await db.commit()
             return [AccessGrantModel.model_validate(g) for g in results]
 
-    def get_access_control(
+    async def replace_access_grants(self, db, resource_type, resource_id, access_grants):
+        """Replace grants in the caller's transaction without committing."""
+        await db.execute(
+            delete(AccessGrant).filter_by(
+                resource_type=resource_type,
+                resource_id=resource_id,
+            )
+        )
+
+        normalized_grants = normalize_access_grants(access_grants)
+
+        results = []
+        for grant_dict in normalized_grants:
+            grant = AccessGrant(
+                id=str(uuid.uuid4()),
+                resource_type=resource_type,
+                resource_id=resource_id,
+                principal_type=grant_dict['principal_type'],
+                principal_id=grant_dict['principal_id'],
+                permission=grant_dict['permission'],
+                created_at=int(time.time()),
+            )
+            db.add(grant)
+            results.append(grant)
+
+        return results
+
+    async def get_access_control(
         self,
         resource_type: str,
         resource_id: str,
-        db: Optional[Session] = None,
+        db: Optional[AsyncSession] = None,
     ) -> Optional[dict]:
         """
         Reconstruct the old-style access_control JSON dict from grants.
         For backward compat with the frontend.
         """
-        with get_db_context(db) as db:
-            grants = (
-                db.query(AccessGrant)
-                .filter_by(
+        async with get_async_db_context(db) as db:
+            result = await db.execute(
+                select(AccessGrant).filter_by(
                     resource_type=resource_type,
                     resource_id=resource_id,
                 )
-                .all()
             )
+            grants = result.scalars().all()
             grant_models = [AccessGrantModel.model_validate(g) for g in grants]
             return grants_to_access_control(grant_models)
 
-    def get_grants_by_resource(
+    async def get_grants_by_resource(
         self,
         resource_type: str,
         resource_id: str,
-        db: Optional[Session] = None,
+        db: Optional[AsyncSession] = None,
     ) -> list[AccessGrantModel]:
         """Get all grants for a specific resource."""
-        with get_db_context(db) as db:
-            grants = (
-                db.query(AccessGrant)
-                .filter_by(
+        async with get_async_db_context(db) as db:
+            result = await db.execute(
+                select(AccessGrant).filter_by(
                     resource_type=resource_type,
                     resource_id=resource_id,
                 )
-                .all()
             )
+            grants = result.scalars().all()
             return [AccessGrantModel.model_validate(g) for g in grants]
 
-    def get_grants_by_resources(
+    async def get_grants_by_resources(
         self,
         resource_type: str,
         resource_ids: list[str],
-        db: Optional[Session] = None,
+        db: Optional[AsyncSession] = None,
     ) -> dict[str, list[AccessGrantModel]]:
         """Batch-fetch grants for multiple resources. Returns {resource_id: [grants]}."""
         if not resource_ids:
             return {}
-        with get_db_context(db) as db:
-            grants = (
-                db.query(AccessGrant)
-                .filter(
+        async with get_async_db_context(db) as db:
+            result = await db.execute(
+                select(AccessGrant).filter(
                     AccessGrant.resource_type == resource_type,
                     AccessGrant.resource_id.in_(resource_ids),
                 )
-                .all()
             )
-            result: dict[str, list[AccessGrantModel]] = {
-                rid: [] for rid in resource_ids
-            }
+            grants = result.scalars().all()
+            result_dict: dict[str, list[AccessGrantModel]] = {rid: [] for rid in resource_ids}
             for g in grants:
-                result[g.resource_id].append(AccessGrantModel.model_validate(g))
-            return result
+                result_dict[g.resource_id].append(AccessGrantModel.model_validate(g))
+            return result_dict
 
-    def has_access(
+    async def has_anyone_access(
+        self,
+        resource_type: str,
+        resource_id: str,
+        permission: str = 'read',
+        db: Optional[AsyncSession] = None,
+    ) -> bool:
+        """Check for a no-auth anyone:* grant. Callers must opt in explicitly."""
+        async with get_async_db_context(db) as db:
+            result = await db.execute(
+                select(AccessGrant)
+                .filter(
+                    AccessGrant.resource_type == resource_type,
+                    AccessGrant.resource_id == resource_id,
+                    AccessGrant.principal_type == PRINCIPAL_TYPE_ANYONE,
+                    AccessGrant.principal_id == WILDCARD_PRINCIPAL_ID,
+                    AccessGrant.permission == permission,
+                )
+                .limit(1)
+            )
+            return result.scalars().first() is not None
+
+    async def has_access(
         self,
         user_id: str,
         resource_type: str,
         resource_id: str,
-        permission: str = "read",
+        permission: str = 'read',
         user_group_ids: Optional[set[str]] = None,
-        db: Optional[Session] = None,
+        db: Optional[AsyncSession] = None,
     ) -> bool:
         """
         Check if a user has the specified permission on a resource.
@@ -535,56 +575,34 @@ class AccessGrantsTable:
         - There's a grant for the specific user with the requested permission
         - There's a grant for any of the user's groups with the requested permission
         """
-        with get_db_context(db) as db:
-            # Build conditions for matching grants
-            conditions = [
-                # Public access
-                and_(
-                    AccessGrant.principal_type == "user",
-                    AccessGrant.principal_id == "*",
-                ),
-                # Direct user access
-                and_(
-                    AccessGrant.principal_type == "user",
-                    AccessGrant.principal_id == user_id,
-                ),
-            ]
+        if resource_type == 'knowledge':
+            from open_webui.retrieval.external import has_virtual_knowledge_access, is_virtual_knowledge_id
 
-            # Group access
+            # Knowledge listed from a connection takes the connection's access; it has no grant rows.
+            if is_virtual_knowledge_id(resource_id):
+                return await has_virtual_knowledge_access(user_id, resource_id, permission)
+
+        async with get_async_db_context(db) as db:
             if user_group_ids is None:
                 from open_webui.models.groups import Groups
 
-                user_groups = Groups.get_groups_by_member_id(user_id, db=db)
+                user_groups = await Groups.get_groups_by_member_id(user_id, db=db, include_inherited=True)
                 user_group_ids = {group.id for group in user_groups}
 
-            if user_group_ids:
-                conditions.append(
-                    and_(
-                        AccessGrant.principal_type == "group",
-                        AccessGrant.principal_id.in_(user_group_ids),
-                    )
+            return bool(
+                await db.scalar(
+                    select(self.has_grant_expression(user_id, resource_type, resource_id, permission, user_group_ids))
                 )
-
-            exists = (
-                db.query(AccessGrant)
-                .filter(
-                    AccessGrant.resource_type == resource_type,
-                    AccessGrant.resource_id == resource_id,
-                    AccessGrant.permission == permission,
-                    or_(*conditions),
-                )
-                .first()
             )
-            return exists is not None
 
-    def get_accessible_resource_ids(
+    async def get_accessible_resource_ids(
         self,
         user_id: str,
         resource_type: str,
         resource_ids: list[str],
-        permission: str = "read",
+        permission: str = 'read',
         user_group_ids: Optional[set[str]] = None,
-        db: Optional[Session] = None,
+        db: Optional[AsyncSession] = None,
     ) -> set[str]:
         """
         Batch check: return the subset of resource_ids that the user can access.
@@ -594,14 +612,14 @@ class AccessGrantsTable:
         if not resource_ids:
             return set()
 
-        with get_db_context(db) as db:
+        async with get_async_db_context(db) as db:
             conditions = [
                 and_(
-                    AccessGrant.principal_type == "user",
-                    AccessGrant.principal_id == "*",
+                    AccessGrant.principal_type == 'user',
+                    AccessGrant.principal_id == '*',
                 ),
                 and_(
-                    AccessGrant.principal_type == "user",
+                    AccessGrant.principal_type == 'user',
                     AccessGrant.principal_id == user_id,
                 ),
             ]
@@ -609,19 +627,19 @@ class AccessGrantsTable:
             if user_group_ids is None:
                 from open_webui.models.groups import Groups
 
-                user_groups = Groups.get_groups_by_member_id(user_id, db=db)
+                user_groups = await Groups.get_groups_by_member_id(user_id, db=db, include_inherited=True)
                 user_group_ids = {group.id for group in user_groups}
 
             if user_group_ids:
                 conditions.append(
                     and_(
-                        AccessGrant.principal_type == "group",
+                        AccessGrant.principal_type == 'group',
                         AccessGrant.principal_id.in_(user_group_ids),
                     )
                 )
 
-            rows = (
-                db.query(AccessGrant.resource_id)
+            result = await db.execute(
+                select(AccessGrant.resource_id)
                 .filter(
                     AccessGrant.resource_type == resource_type,
                     AccessGrant.resource_id.in_(resource_ids),
@@ -629,265 +647,162 @@ class AccessGrantsTable:
                     or_(*conditions),
                 )
                 .distinct()
-                .all()
             )
+            rows = result.all()
             return {row[0] for row in rows}
 
-    def get_users_with_access(
+    async def get_users_with_access(
         self,
         resource_type: str,
         resource_id: str,
-        permission: str = "read",
-        db: Optional[Session] = None,
+        permission: str = 'read',
+        db: Optional[AsyncSession] = None,
     ) -> list:
         """
         Get all users who have the specified permission on a resource.
         Returns a list of UserModel instances.
         """
-        from open_webui.models.users import Users, UserModel
-        from open_webui.models.groups import Groups
+        from open_webui.models.users import Users
 
-        with get_db_context(db) as db:
-            grants = (
-                db.query(AccessGrant)
-                .filter_by(
+        async with get_async_db_context(db) as db:
+            result = await db.execute(
+                select(AccessGrant).filter_by(
                     resource_type=resource_type,
                     resource_id=resource_id,
                     permission=permission,
                 )
-                .all()
             )
+            grants = result.scalars().all()
 
-            # Check for public access
-            for grant in grants:
-                if grant.principal_type == "user" and grant.principal_id == "*":
-                    result = Users.get_users(filter={"roles": ["!pending"]}, db=db)
-                    return result.get("users", [])
-
-            user_ids_with_access = set()
-
-            for grant in grants:
-                if grant.principal_type == "user":
-                    user_ids_with_access.add(grant.principal_id)
-                elif grant.principal_type == "group":
-                    group_user_ids = Groups.get_group_user_ids_by_id(
-                        grant.principal_id, db=db
-                    )
-                    if group_user_ids:
-                        user_ids_with_access.update(group_user_ids)
+            user_ids_with_access = await self.get_user_ids_by_access_grants(grants, permission, db=db)
 
             if not user_ids_with_access:
                 return []
 
-            return Users.get_users_by_user_ids(list(user_ids_with_access), db=db)
+            return await Users.get_users_by_user_ids(list(user_ids_with_access), db=db)
 
-    def has_permission_filter(
+    async def get_user_ids_by_access_grants(
         self,
-        db,
-        query,
-        DocumentModel,
-        filter: dict,
+        access_grants: list[AccessGrantModel],
+        permission: str = 'read',
+        db: AsyncSession | None = None,
+    ) -> set[str]:
+        """Get user IDs with the specified permission, including public and group grants."""
+        from open_webui.models.groups import Groups
+        from open_webui.models.users import Users
+
+        async with get_async_db_context(db) as db:
+            user_ids = set()
+            group_ids = []
+            for grant in access_grants:
+                if grant.permission != permission:
+                    continue
+                if grant.principal_type == PRINCIPAL_TYPE_USER:
+                    if grant.principal_id == WILDCARD_PRINCIPAL_ID:
+                        result = await Users.get_users(filter={'roles': ['!pending']}, db=db)
+                        return {user.id for user in result.get('users', [])}
+                    user_ids.add(grant.principal_id)
+                elif grant.principal_type == PRINCIPAL_TYPE_GROUP:
+                    group_ids.append(grant.principal_id)
+
+            if group_ids:
+                group_user_ids = await Groups.get_group_user_ids_by_ids(group_ids, db=db, include_inherited=True)
+                for members in group_user_ids.values():
+                    user_ids.update(members)
+            return user_ids
+
+    async def get_revoked_user_ids_by_resource(
+        self,
         resource_type: str,
-        permission: str = "read",
-    ):
-        """
-        Apply access control filtering to a SQLAlchemy query by JOINing with access_grant.
+        resource_id: str,
+        previous_access_grants: list[AccessGrantModel],
+        permission: str = 'read',
+        db: AsyncSession | None = None,
+    ) -> set[str]:
+        """Get user IDs that lost the specified permission after a resource's grants changed."""
+        async with get_async_db_context(db) as db:
+            access_grants = await self.get_grants_by_resource(resource_type, resource_id, db=db)
+            previous_principals = {
+                (grant.principal_type, grant.principal_id)
+                for grant in previous_access_grants
+                if grant.permission == permission
+            }
+            principals = {
+                (grant.principal_type, grant.principal_id) for grant in access_grants if grant.permission == permission
+            }
+            if previous_principals <= principals or (PRINCIPAL_TYPE_USER, WILDCARD_PRINCIPAL_ID) in principals:
+                return set()
 
-        This replaces the old JSON-column-based filtering with a proper relational JOIN.
-        """
-        group_ids = filter.get("group_ids", [])
-        user_id = filter.get("user_id")
+            previous_user_ids = await self.get_user_ids_by_access_grants(previous_access_grants, permission, db=db)
+            user_ids = await self.get_user_ids_by_access_grants(access_grants, permission, db=db)
+            return previous_user_ids - user_ids
 
-        if permission == "read_only":
-            return self._has_read_only_permission_filter(
-                db, query, DocumentModel, filter, resource_type
-            )
-
-        # Build principal conditions
-        principal_conditions = []
-
-        if group_ids or user_id:
-            # Public access: user:* read
-            principal_conditions.append(
-                and_(
-                    AccessGrant.principal_type == "user",
-                    AccessGrant.principal_id == "*",
-                )
-            )
-
-        if user_id:
-            # Owner always has access
-            principal_conditions.append(DocumentModel.user_id == user_id)
-
-            # Direct user grant
-            principal_conditions.append(
-                and_(
-                    AccessGrant.principal_type == "user",
-                    AccessGrant.principal_id == user_id,
-                )
-            )
-
-        if group_ids:
-            # Group grants
-            principal_conditions.append(
-                and_(
-                    AccessGrant.principal_type == "group",
-                    AccessGrant.principal_id.in_(group_ids),
-                )
-            )
-
-        if not principal_conditions:
-            return query
-
-        # LEFT JOIN access_grant and filter
-        # We use a subquery approach to avoid duplicates from multiple matching grants
-        from sqlalchemy import exists as sa_exists, select
-
-        grant_exists = (
+    def has_grant_expression(self, user_id, resource_type, resource_id, permission='read', user_group_ids=()):
+        """SQL grant check for one resource or a correlated resource column; ownership is separate."""
+        return (
             select(AccessGrant.id)
             .where(
                 AccessGrant.resource_type == resource_type,
-                AccessGrant.resource_id == DocumentModel.id,
+                AccessGrant.resource_id == resource_id,
                 AccessGrant.permission == permission,
                 or_(
                     and_(
-                        AccessGrant.principal_type == "user",
-                        AccessGrant.principal_id == "*",
+                        AccessGrant.principal_type == 'user',
+                        AccessGrant.principal_id.in_(['*', user_id] if user_id else ['*']),
                     ),
-                    *(
-                        [
-                            and_(
-                                AccessGrant.principal_type == "user",
-                                AccessGrant.principal_id == user_id,
-                            )
-                        ]
-                        if user_id
-                        else []
-                    ),
-                    *(
-                        [
-                            and_(
-                                AccessGrant.principal_type == "group",
-                                AccessGrant.principal_id.in_(group_ids),
-                            )
-                        ]
-                        if group_ids
-                        else []
-                    ),
+                    and_(AccessGrant.principal_type == 'group', AccessGrant.principal_id.in_(user_group_ids or ())),
                 ),
             )
-            .correlate(DocumentModel)
+            .correlate_except(AccessGrant)
             .exists()
         )
 
-        # Owner OR has a matching grant
-        owner_or_grant = [grant_exists]
-        if user_id:
-            owner_or_grant.append(DocumentModel.user_id == user_id)
-
-        query = query.filter(or_(*owner_or_grant))
-        return query
-
-    def _has_read_only_permission_filter(
+    def has_permission_filter(
         self,
-        db,
         query,
         DocumentModel,
         filter: dict,
         resource_type: str,
+        permission: str = 'read',
+        *,
+        db,
+    ):
+        """Apply owner-or-grant filtering without loading resources or duplicating rows."""
+        if permission == 'read_only':
+            return self._has_read_only_permission_filter(query, DocumentModel, filter, resource_type, db=db)
+        group_ids = filter.get('group_ids', [])
+        user_id = filter.get('user_id')
+        if not group_ids and not user_id:
+            return query
+        allowed = self.has_grant_expression(user_id, resource_type, DocumentModel.id, permission, group_ids)
+        if user_id:
+            allowed = or_(DocumentModel.user_id == user_id, allowed)
+        return query.filter(allowed)
+
+    def _has_read_only_permission_filter(
+        self,
+        query,
+        DocumentModel,
+        filter: dict,
+        resource_type: str,
+        db,
     ):
         """
         Filter for items where user has read BUT NOT write access.
-        Public items are NOT considered read_only.
+        A public (user:*) read grant counts as read access, so publicly shared
+        read-only items are listed rather than being reachable only by direct link.
+
+        Note: This method builds SQLAlchemy expressions and does NOT perform I/O itself,
+        so it remains synchronous. The caller is responsible for executing the query
+        asynchronously with `await db.execute(...)`.
         """
-        group_ids = filter.get("group_ids", [])
-        user_id = filter.get("user_id")
+        group_ids = filter.get('group_ids', [])
+        user_id = filter.get('user_id')
 
-        from sqlalchemy import exists as sa_exists, select
+        read_grant_exists = self.has_grant_expression(user_id, resource_type, DocumentModel.id, 'read', group_ids)
+        write_grant_exists = self.has_grant_expression(user_id, resource_type, DocumentModel.id, 'write', group_ids)
 
-        # Has read grant (not public)
-        read_grant_exists = (
-            select(AccessGrant.id)
-            .where(
-                AccessGrant.resource_type == resource_type,
-                AccessGrant.resource_id == DocumentModel.id,
-                AccessGrant.permission == "read",
-                or_(
-                    *(
-                        [
-                            and_(
-                                AccessGrant.principal_type == "user",
-                                AccessGrant.principal_id == user_id,
-                            )
-                        ]
-                        if user_id
-                        else []
-                    ),
-                    *(
-                        [
-                            and_(
-                                AccessGrant.principal_type == "group",
-                                AccessGrant.principal_id.in_(group_ids),
-                            )
-                        ]
-                        if group_ids
-                        else []
-                    ),
-                ),
-            )
-            .correlate(DocumentModel)
-            .exists()
-        )
-
-        # Does NOT have write grant
-        write_grant_exists = (
-            select(AccessGrant.id)
-            .where(
-                AccessGrant.resource_type == resource_type,
-                AccessGrant.resource_id == DocumentModel.id,
-                AccessGrant.permission == "write",
-                or_(
-                    *(
-                        [
-                            and_(
-                                AccessGrant.principal_type == "user",
-                                AccessGrant.principal_id == user_id,
-                            )
-                        ]
-                        if user_id
-                        else []
-                    ),
-                    *(
-                        [
-                            and_(
-                                AccessGrant.principal_type == "group",
-                                AccessGrant.principal_id.in_(group_ids),
-                            )
-                        ]
-                        if group_ids
-                        else []
-                    ),
-                ),
-            )
-            .correlate(DocumentModel)
-            .exists()
-        )
-
-        # Is NOT public
-        public_grant_exists = (
-            select(AccessGrant.id)
-            .where(
-                AccessGrant.resource_type == resource_type,
-                AccessGrant.resource_id == DocumentModel.id,
-                AccessGrant.permission == "read",
-                AccessGrant.principal_type == "user",
-                AccessGrant.principal_id == "*",
-            )
-            .correlate(DocumentModel)
-            .exists()
-        )
-
-        conditions = [read_grant_exists, ~write_grant_exists, ~public_grant_exists]
+        conditions = [read_grant_exists, ~write_grant_exists]
 
         # Not owner
         if user_id:

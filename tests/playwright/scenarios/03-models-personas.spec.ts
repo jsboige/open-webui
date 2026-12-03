@@ -11,7 +11,7 @@ test.describe('03 — Custom Models & Personas', () => {
     await selectModel(page, 'expert-analyste');
 
     // The model should be selected — verify the selector shows the name
-    const selectorText = await page.locator(MODEL.selectorButton).innerText();
+    const selectorText = await page.locator(MODEL.selectorButton).first().innerText();
     expect(selectorText.toLowerCase()).toContain('analyste');
   });
 
@@ -37,8 +37,11 @@ test.describe('03 — Custom Models & Personas', () => {
     await expect(responseContent).toBeVisible({ timeout: 10_000 });
   });
 
-  test('fast model (Qwen3.5-35B-A3B Fast) has no <think> tags', async ({ page }) => {
-    await selectModel(page, 'Fast');
+  test('fast model (Qwen3.6-35B-A3B Fast) has no <think> tags', async ({ page }) => {
+    // "Fast" alone was ambiguous (matched OpenRouter x-ai/grok-4-fast, removed
+    // from the lineup 2026-07-02 after upstream deprecation) — "(Fast)" only
+    // matches the local wrapper "Qwen3.6-35B-A3B (Fast)".
+    await selectModel(page, '(Fast)');
     const response = await chat(page, 'Quelle est la capitale de la France?');
 
     // vLLM may be down — skip gracefully

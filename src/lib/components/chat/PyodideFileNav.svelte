@@ -3,12 +3,13 @@
 </script>
 
 <script lang="ts">
-	import { getContext, onMount, tick } from 'svelte';
+	import { getContext, onMount, onDestroy, tick } from 'svelte';
 	import { pyodideWorker } from '$lib/stores';
-	import PyodideWorkerConstructor from '$lib/workers/pyodide.worker?worker';
-	import type { FileEntry } from '$lib/apis/terminal';
+	import { createPyodideWorker } from '$lib/pyodide/createPyodideWorker';
+	import type { FileEntry } from '$lib/apis/machines';
 
 	import FileNavToolbar from './FileNav/FileNavToolbar.svelte';
+	import FilesOverlay from './MessageInput/FilesOverlay.svelte';
 	import FileEntryRow from './FileNav/FileEntryRow.svelte';
 	import FilePreview from './FileNav/FilePreview.svelte';
 	import ConfirmDialog from '../common/ConfirmDialog.svelte';
@@ -20,7 +21,7 @@
 
 	export let overlay = false;
 
-	// ── State ─────────────────────────────────────────────────────────────
+	// State
 	let currentPath = savedPyodidePath;
 	let entries: FileEntry[] = [];
 	let loading = false;
@@ -44,17 +45,63 @@
 	let newFileName = '';
 	let newFileInput: HTMLInputElement;
 
+	// Navigation history
+	type NavEntry = { path: string; file: string | null };
+	let navHistory: NavEntry[] = [];
+	let navIndex = -1;
+	let navigatingHistory = false;
+
+	$: canGoBack = navIndex > 0;
+	$: canGoForward = navIndex < navHistory.length - 1;
+
+	const pushNavHistory = (path: string, file: string | null = null) => {
+		if (navigatingHistory) return;
+		const current = navHistory[navIndex];
+		if (current && current.path === path && current.file === file) return;
+		if (navIndex < navHistory.length - 1) {
+			navHistory = navHistory.slice(0, navIndex + 1);
+		}
+		navHistory = [...navHistory, { path, file }];
+		navIndex = navHistory.length - 1;
+	};
+
+	const goBack = async () => {
+		if (!canGoBack) return;
+		navigatingHistory = true;
+		navIndex -= 1;
+		const entry = navHistory[navIndex];
+		await loadDir(entry.path);
+		if (entry.file) {
+			const fileName = entry.file.split('/').pop() ?? '';
+			await openEntry({ name: fileName, type: 'file', size: 0 });
+		}
+		navigatingHistory = false;
+	};
+
+	const goForward = async () => {
+		if (!canGoForward) return;
+		navigatingHistory = true;
+		navIndex += 1;
+		const entry = navHistory[navIndex];
+		await loadDir(entry.path);
+		if (entry.file) {
+			const fileName = entry.file.split('/').pop() ?? '';
+			await openEntry({ name: fileName, type: 'file', size: 0 });
+		}
+		navigatingHistory = false;
+	};
+
 	let _reqId = 0;
 
 	const IMAGE_EXTS = new Set(['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'ico', 'avif']);
 	const isImage = (path: string) => IMAGE_EXTS.has(path.split('.').pop()?.toLowerCase() ?? '');
 
-	// ── Worker management ─────────────────────────────────────────────────
+	// Worker management
 
 	function ensureWorker(): Worker {
 		let worker = $pyodideWorker;
 		if (!worker) {
-			worker = new PyodideWorkerConstructor();
+			worker = createPyodideWorker();
 			pyodideWorker.set(worker);
 		}
 		return worker;
@@ -81,7 +128,7 @@
 		});
 	}
 
-	// ── Breadcrumbs ───────────────────────────────────────────────────────
+	// Breadcrumbs
 
 	const buildBreadcrumbs = (path: string) => {
 		const parts = path.split('/').filter(Boolean);
@@ -97,7 +144,7 @@
 
 	$: breadcrumbs = buildBreadcrumbs(currentPath);
 
-	// ── Operations ────────────────────────────────────────────────────────
+	// Operations
 
 	const loadDir = async (path: string) => {
 		loading = true;
@@ -106,6 +153,7 @@
 		clearPreview();
 		currentPath = path.endsWith('/') ? path : path + '/';
 		savedPyodidePath = currentPath;
+		pushNavHistory(currentPath);
 
 		try {
 			const res = await sendWorkerMessage({
@@ -130,6 +178,7 @@
 		}
 
 		const filePath = `${currentPath}${entry.name}`;
+		pushNavHistory(currentPath, filePath);
 		selectedFile = filePath;
 		fileLoading = true;
 		clearPreview();
@@ -261,7 +310,7 @@
 		await loadDir(currentPath);
 	};
 
-	// ── Drag and drop ─────────────────────────────────────────────────────
+	// Drag and drop
 
 	const handleDragOver = (e: DragEvent) => {
 		if (selectedFile) return;
@@ -280,11 +329,23 @@
 		if (droppedFiles.length) await uploadFiles(droppedFiles);
 	};
 
-	// ── Lifecycle ─────────────────────────────────────────────────────────
+	// Lifecycle
+
+	const onFilesChanged = async () => {
+		try {
+			await sendWorkerMessage({ type: 'fs:sync' });
+		} catch {}
+		loadDir(currentPath);
+	};
 
 	onMount(() => {
 		ensureWorker();
 		loadDir(currentPath);
+		window.addEventListener('pyodide:files', onFilesChanged);
+	});
+
+	onDestroy(() => {
+		window.removeEventListener('pyodide:files', onFilesChanged);
 	});
 </script>
 
@@ -303,27 +364,8 @@
 	role="region"
 	aria-label={$i18n.t('Pyodide file browser')}
 >
-	{#if isDragOver}
-		<div
-			class="absolute inset-0 z-10 flex flex-col items-center justify-center bg-white/80 dark:bg-gray-850/80 backdrop-blur-sm pointer-events-none gap-1.5"
-		>
-			<svg
-				xmlns="http://www.w3.org/2000/svg"
-				viewBox="0 0 24 24"
-				fill="none"
-				stroke="currentColor"
-				stroke-width="1.5"
-				class="size-5 text-gray-400 dark:text-gray-500"
-			>
-				<path
-					stroke-linecap="round"
-					stroke-linejoin="round"
-					d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5m-13.5-9L12 3m0 0 4.5 4.5M12 3v13.5"
-				/>
-			</svg>
-			<span class="text-xs text-gray-400 dark:text-gray-500">{$i18n.t('Drop files here')}</span>
-		</div>
-	{/if}
+	<!-- Retired upload hint: keep its translation. {$i18n.t('Drop files here')} -->
+	<FilesOverlay show={isDragOver} />
 
 	{#if overlay}
 		<div class="absolute inset-0 z-10 pointer-events-none" />
@@ -334,8 +376,28 @@
 		{breadcrumbs}
 		{selectedFile}
 		{loading}
+		{canGoBack}
+		{canGoForward}
+		onGoBack={goBack}
+		onGoForward={goForward}
 		onNavigate={(path) => loadDir(path)}
-		onRefresh={() => {
+		listFolders={async (path) => {
+			try {
+				const res = await sendWorkerMessage({
+					type: 'fs:list',
+					path: path.replace(/\/$/, '') || '/'
+				});
+				return (res.entries || [])
+					.filter((entry: FileEntry) => entry.type === 'directory')
+					.map((entry: FileEntry) => entry.name);
+			} catch {
+				return [];
+			}
+		}}
+		onRefresh={async () => {
+			try {
+				await sendWorkerMessage({ type: 'fs:sync' });
+			} catch {}
 			if (selectedFile) {
 				const name = selectedFile.split('/').pop() ?? '';
 				openEntry({ name, type: 'file', size: 0 });
@@ -350,7 +412,7 @@
 	>
 		<!-- File action buttons when a file is selected (slot content) -->
 		<button
-			class="shrink-0 p-1 rounded hover:bg-gray-100 dark:hover:bg-gray-800 transition text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-400"
+			class="shrink-0 p-1 rounded hover:bg-base-100 dark:hover:bg-base-800 transition text-base-400 dark:text-base-500 hover:text-base-600 dark:hover:text-base-400"
 			on:click={() => selectedFile && downloadFile(selectedFile)}
 			aria-label={$i18n.t('Download')}
 		>
@@ -368,28 +430,6 @@
 				/>
 			</svg>
 		</button>
-		<button
-			class="shrink-0 p-1 rounded hover:bg-gray-100 dark:hover:bg-gray-800 transition text-gray-400 dark:text-gray-500 hover:text-red-600 dark:hover:text-red-400"
-			on:click={() => {
-				if (selectedFile) {
-					confirmDelete(selectedFile, selectedFile.split('/').pop() ?? '');
-				}
-			}}
-			aria-label={$i18n.t('Delete')}
-		>
-			<svg
-				xmlns="http://www.w3.org/2000/svg"
-				viewBox="0 0 20 20"
-				fill="currentColor"
-				class="size-3.5"
-			>
-				<path
-					fill-rule="evenodd"
-					d="M8.75 1A2.75 2.75 0 0 0 6 3.75v.443c-.795.077-1.584.176-2.365.298a.75.75 0 1 0 .23 1.482l.149-.022 1.005 11.36A2.75 2.75 0 0 0 7.764 20h4.472a2.75 2.75 0 0 0 2.745-2.689l1.005-11.36.149.022a.75.75 0 0 0 .23-1.482A41.03 41.03 0 0 0 14 4.193V3.75A2.75 2.75 0 0 0 11.25 1h-2.5ZM10 4c.84 0 1.673.025 2.5.075V3.75c0-.69-.56-1.25-1.25-1.25h-2.5c-.69 0-1.25.56-1.25 1.25v.325C8.327 4.025 9.16 4 10 4ZM8.58 7.72a.75.75 0 0 1 .7.8l-.3 6a.75.75 0 0 1-1.5-.075l.3-6a.75.75 0 0 1 .8-.725ZM12.2 8.52a.75.75 0 0 0-1.5.075l-.3 6a.75.75 0 0 0 1.5-.075l.3-6Z"
-					clip-rule="evenodd"
-				/>
-			</svg>
-		</button>
 	</FileNavToolbar>
 
 	<!-- Content area -->
@@ -401,14 +441,16 @@
 				<Spinner className="size-4" />
 			</div>
 		{:else if error}
-			<div class="flex items-center justify-center flex-1 p-6">
-				<div class="text-xs text-red-500">{error}</div>
+			<div class="flex items-center justify-center flex-1 p-6 text-center">
+				<div class="text-xs text-base-500 dark:text-base-400">{error}</div>
 			</div>
 		{:else if entries.length === 0 && !creatingFolder && !creatingFile}
-			<div class="flex flex-col items-center justify-center flex-1 p-6 text-center gap-2">
-				<Folder className="size-5 text-gray-300 dark:text-gray-600" />
-				<div class="text-xs text-gray-400 dark:text-gray-500">
+			<div class="flex flex-1 items-center justify-center p-6 text-center">
+				<div class="text-xs text-base-400 dark:text-base-500">
+					<!-- Retired empty state: keep its translation.
 					{$i18n.t('No files yet. Upload files or run Python code to create them.')}
+					-->
+					{$i18n.t('This folder is empty')}
 				</div>
 			</div>
 		{/if}
@@ -420,9 +462,10 @@
 					<input
 						bind:this={newFolderInput}
 						bind:value={newFolderName}
-						class="flex-1 text-xs bg-transparent border border-gray-200 dark:border-gray-700 rounded px-1.5 py-0.5 outline-none focus:border-blue-400 dark:focus:border-blue-500"
+						class="min-w-0 flex-1 bg-transparent py-0.5 text-xs outline-hidden"
 						placeholder={$i18n.t('Folder name')}
 						on:keydown={(e) => {
+							if (e.isComposing || e.keyCode === 229) return;
 							if (e.key === 'Enter') submitNewFolder();
 							if (e.key === 'Escape') {
 								creatingFolder = false;
@@ -435,13 +478,14 @@
 			{/if}
 			{#if creatingFile}
 				<div class="flex items-center gap-2 px-3 py-1.5">
-					<Document className="size-4 shrink-0 text-gray-400 dark:text-gray-500" />
+					<Document className="size-4 shrink-0 text-base-400 dark:text-base-500" />
 					<input
 						bind:this={newFileInput}
 						bind:value={newFileName}
-						class="flex-1 text-xs bg-transparent border border-gray-200 dark:border-gray-700 rounded px-1.5 py-0.5 outline-none focus:border-blue-400 dark:focus:border-blue-500"
+						class="min-w-0 flex-1 bg-transparent py-0.5 text-xs outline-hidden"
 						placeholder={$i18n.t('File name')}
 						on:keydown={(e) => {
+							if (e.isComposing || e.keyCode === 229) return;
 							if (e.key === 'Enter') submitNewFile();
 							if (e.key === 'Escape') {
 								creatingFile = false;

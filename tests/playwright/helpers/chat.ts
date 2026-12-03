@@ -7,7 +7,7 @@ import { CHAT, MODEL, NAV } from './selectors';
  */
 export async function startNewChat(page: Page): Promise<void> {
   await page.goto('/');
-  await expect(page.locator(MODEL.selectorButton)).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator(MODEL.selectorButton).first()).toBeVisible({ timeout: 15_000 });
 }
 
 /**
@@ -15,11 +15,11 @@ export async function startNewChat(page: Page): Promise<void> {
  * The search input placeholder is localized — use role-based locator.
  */
 export async function selectModel(page: Page, modelName: string): Promise<void> {
-  await page.locator(MODEL.selectorButton).click();
+  await page.locator(MODEL.selectorButton).first().click();
   // Wait for the model listbox to appear
   await expect(page.locator(MODEL.modelListbox)).toBeVisible({ timeout: 10_000 });
-  // Type in the search input (role=textbox inside the dropdown menu)
-  const searchInput = page.locator('[role="menu"] input[type="text"], [role="menu"] input[placeholder]').first();
+  // Type in the search input (v0.10: stable #model-search-input, with fallbacks)
+  const searchInput = page.locator(MODEL.searchInput).first();
   await searchInput.fill(modelName);
   // Click the first matching model option
   await page.locator(MODEL.modelOption).first().click({ timeout: 10_000 });
@@ -54,6 +54,21 @@ export async function sendMessage(page: Page, message: string): Promise<void> {
 export async function waitForResponse(page: Page, timeoutMs = 120_000): Promise<string> {
   // Wait for the assistant message to start appearing
   await expect(page.locator(CHAT.assistantMessage).last()).toBeVisible({ timeout: 30_000 });
+
+  // Wait for message.done: the action bar's Copy button only renders once
+  // generation fully completed — including follow-up rounds after tool calls
+  // (content-based polling alone returns as soon as the tool-call widget
+  // renders, before the model writes its final answer). In the v0.10.2
+  // release DOM the action bar is NOT a descendant of `.chat-assistant`
+  // (chained locators never match), so wait on the page-level button count
+  // instead: one Copy button per COMPLETED assistant response. Capped below
+  // the test budget so drift degrades to the content poll.
+  const assistantCount = await page.locator(CHAT.assistantMessage).count();
+  await page.waitForFunction(
+    ({ sel, expected }) => document.querySelectorAll(sel).length >= expected,
+    { sel: CHAT.messageDoneCopy, expected: assistantCount },
+    { timeout: Math.min(timeoutMs, 90_000), polling: 500 },
+  ).catch(() => {});
 
   // Wait for response to fully complete.
   // During thinking: status toggle shows "Token" but content container is empty.

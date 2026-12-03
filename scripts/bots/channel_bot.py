@@ -59,7 +59,7 @@ BOT_PASSWORD = os.environ.get("BOT_PASSWORD", os.environ.get("MYIA_PASSWORD", ""
 BOT_NAME = os.environ.get("BOT_NAME", "Assistant MyIA")
 BOT_TRIGGER = os.environ.get("BOT_TRIGGER", "")  # Keyword trigger (empty = respond to all)
 BOT_CHANNELS = os.environ.get("BOT_CHANNELS", "")  # Comma-separated channel names (empty = all)
-BOT_MODEL = os.environ.get("BOT_MODEL", "Local.qwen3.5-35b-a3b-fast")
+BOT_MODEL = os.environ.get("BOT_MODEL", "Local.qwen3.6-35b-a3b-fast")
 BOT_KB_COLLECTIONS = os.environ.get(
     "BOT_KB_COLLECTIONS", ""
 )  # Comma-separated KB collection names for RAG
@@ -223,11 +223,9 @@ class OWUIClient:
         ) as resp:
             if resp.status == 200:
                 data = await resp.json()
-                # Response structure: list of {collection_name, documents[{...}]}
-                # or flat list of document dicts depending on version
-                if isinstance(data, list):
-                    return data
-                return data.get("documents", data.get("results", []))
+                # v0.11 returns a chroma-style dict; older versions returned lists.
+                # _extract_chunks handles both shapes.
+                return data
             else:
                 text = await resp.text()
                 log.error("RAG query failed: %s - %s", resp.status, text[:200])
@@ -508,7 +506,15 @@ class FAQBot(ChannelBot):
     def _extract_chunks(results) -> list[str]:
         """Extract text chunks from RAG query results."""
         chunks = []
-        if isinstance(results, list):
+        if isinstance(results, dict) and "documents" in results:
+            # /retrieval/query/collection returns a chroma-style dict:
+            # {"distances": [[...]], "documents": [[...]], "metadatas": [[...]]}
+            for docs in results.get("documents") or []:
+                for doc in docs:
+                    text = doc if isinstance(doc, str) else doc.get("content", doc.get("text", ""))
+                    if text:
+                        chunks.append(str(text)[:1000])
+        elif isinstance(results, list):
             for item in results:
                 if isinstance(item, dict):
                     # Format: {collection_name, documents: [{...}]} or flat {content, ...}

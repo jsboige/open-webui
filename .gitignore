@@ -1,12 +1,21 @@
 x.py
 yarn.lock
 backups/
+
+# agent scratch / harness outputs (global rule: each repo ignores these)
+.tmp/
+scratchpad_*/
+C:Users*
+
 .claude/*
 !.claude/commands/
 !.claude/skills/
 *.png
 *.jpeg
 *.jpg
+*.mp3
+*.wav
+*.ogg
 .DS_Store
 node_modules
 /build
@@ -19,6 +28,7 @@ node_modules
 !*.env.example
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
+.playwright-mcp/
 # Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[cod]
@@ -323,3 +333,10 @@ cypress/screenshots
 tests/playwright/.auth/
 test-results/
 playwright-report/
+
+.cptr
+/evals/
+
+# Local temporary fixtures and screenshots
+/tmp/
+/artifacts/
