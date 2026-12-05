@@ -315,3 +315,16 @@ cypress/screenshots
 # Generated and checksum-verified crypto distribution
 src/lib/encryption/vendor/
 crypto/encryption/target/
+
+# Fork-owned operational overlay: agent instructions, operational docs, deployment
+# scripts and the Playwright E2E suite live only in this fork and are not part of the
+# upstream build. Keeping them in the format gate only produces churn, and
+# scripts/reports/*.json are captured logs (not JSON) that make Prettier abort.
+.claude/
+CLAUDE.md
+docs/channel-bots-feasibility.md
+docs/deployment-guide.md
+scripts/
+tests/playwright/
+# Agent scratch directory (gitignored, may hold a nested checkout or probe output)
+.tmp/
