@@ -79,35 +79,31 @@ except ImportError:
 
 logging.basicConfig(
     level=logging.INFO,
-    format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
+    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
 )
 logger = logging.getLogger(__name__)
 
-_AUTO_URL_RE = re.compile(r"(?:https?://|www\.)[^\s<>()]+")
+_AUTO_URL_RE = re.compile(r'(?:https?://|www\.)[^\s<>()]+')
 _DATA_IMAGE_URL_RE = re.compile(
-    r"^data:(?P<mime>image/[a-z0-9.+-]+)\s*;\s*base64\s*,\s*(?P<b64>.*)$",
+    r'^data:(?P<mime>image/[a-z0-9.+-]+)\s*;\s*base64\s*,\s*(?P<b64>.*)$',
     re.IGNORECASE | re.DOTALL,
 )
 _OWUI_API_FILE_ID_RE = re.compile(
-    r"/api/v1/files/(?P<id>[A-Za-z0-9-]+)(?:/content)?(?:[/?#]|$)",
+    r'/api/v1/files/(?P<id>[A-Za-z0-9-]+)(?:/content)?(?:[/?#]|$)',
     re.IGNORECASE,
 )
-_CURRENCY_NUMBER_RE = re.compile(r"^\d[\d,]*(?:\.\d+)?$")
+_CURRENCY_NUMBER_RE = re.compile(r'^\d[\d,]*(?:\.\d+)?$')
 
 _TRANSPARENT_1PX_PNG = base64.b64decode(
-    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQImWNgYGBgAAAABQABDQottAAAAABJRU5ErkJggg=="
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQImWNgYGBgAAAABQABDQottAAAAABJRU5ErkJggg=='
 )
 
-_ASVG_NS = "http://schemas.microsoft.com/office/drawing/2016/SVG/main"
-nsmap.setdefault("asvg", _ASVG_NS)
+_ASVG_NS = 'http://schemas.microsoft.com/office/drawing/2016/SVG/main'
+nsmap.setdefault('asvg', _ASVG_NS)
 
-_ALL_DETAILS_RE = re.compile(
-    r"<details\b[^>]*>.*?</details\s*>", re.IGNORECASE | re.DOTALL
-)
-_THINK_RE = re.compile(r"<think\b[^>]*>.*?</think\s*>", re.IGNORECASE | re.DOTALL)
-_ANALYSIS_RE = re.compile(
-    r"<analysis\b[^>]*>.*?</analysis\s*>", re.IGNORECASE | re.DOTALL
-)
+_ALL_DETAILS_RE = re.compile(r'<details\b[^>]*>.*?</details\s*>', re.IGNORECASE | re.DOTALL)
+_THINK_RE = re.compile(r'<think\b[^>]*>.*?</think\s*>', re.IGNORECASE | re.DOTALL)
+_ANALYSIS_RE = re.compile(r'<analysis\b[^>]*>.*?</analysis\s*>', re.IGNORECASE | re.DOTALL)
 
 
 @dataclass(frozen=True)
@@ -122,127 +118,127 @@ class _CitationRef:
 class Action:
     # Internationalization message dictionaries
     _I18N_MESSAGES: Dict[str, Dict[str, str]] = {
-        "en": {
-            "converting": "Converting to Word document...",
-            "exported": "Word document exported",
-            "success": "Successfully exported to {filename}",
-            "error_no_content": "No content found to export!",
-            "error_export": "Error exporting Word document: {error}",
-            "export_failed": "Export failed: {error}",
-            "figure_prefix": "Figure",
-            "references": "References",
+        'en': {
+            'converting': 'Converting to Word document...',
+            'exported': 'Word document exported',
+            'success': 'Successfully exported to {filename}',
+            'error_no_content': 'No content found to export!',
+            'error_export': 'Error exporting Word document: {error}',
+            'export_failed': 'Export failed: {error}',
+            'figure_prefix': 'Figure',
+            'references': 'References',
         },
-        "zh": {
-            "converting": "正在转换为 Word 文档...",
-            "exported": "Word 文档导出完成",
-            "success": "成功导出至 {filename}",
-            "error_no_content": "没有找到可导出的内容！",
-            "error_export": "导出 Word 文档时出错: {error}",
-            "export_failed": "导出失败: {error}",
-            "figure_prefix": "图",
-            "references": "参考文献",
+        'zh': {
+            'converting': '正在转换为 Word 文档...',
+            'exported': 'Word 文档导出完成',
+            'success': '成功导出至 {filename}',
+            'error_no_content': '没有找到可导出的内容！',
+            'error_export': '导出 Word 文档时出错: {error}',
+            'export_failed': '导出失败: {error}',
+            'figure_prefix': '图',
+            'references': '参考文献',
         },
     }
 
     class Valves(BaseModel):
         TITLE_SOURCE: str = Field(
-            default="chat_title",
+            default='chat_title',
             description="Title Source: 'chat_title' (Chat Title), 'ai_generated' (AI Generated), 'markdown_title' (Markdown Title)",
         )
         SHOW_STATUS: bool = Field(
             default=True,
-            description="Whether to show operation status updates.",
+            description='Whether to show operation status updates.',
         )
         SHOW_DEBUG_LOG: bool = Field(
             default=False,
-            description="Whether to print debug logs in the browser console.",
+            description='Whether to print debug logs in the browser console.',
         )
 
         MAX_EMBED_IMAGE_MB: int = Field(
             default=20,
-            description="Maximum image size to embed into DOCX (MB). Applies to data URLs and /api/v1/files/<id>/content images.",
+            description='Maximum image size to embed into DOCX (MB). Applies to data URLs and /api/v1/files/<id>/content images.',
         )
 
         # Font configuration
         FONT_LATIN: str = Field(
-            default="Times New Roman",
+            default='Times New Roman',
             description="Font for Latin characters (e.g., 'Times New Roman', 'Calibri', 'Arial')",
         )
         FONT_ASIAN: str = Field(
-            default="SimSun",
+            default='SimSun',
             description="Font for Asian characters (e.g., 'SimSun', 'Microsoft YaHei', 'PingFang SC')",
         )
         FONT_CODE: str = Field(
-            default="Consolas",
+            default='Consolas',
             description="Font for code blocks and inline code (e.g., 'Consolas', 'Courier New', 'Monaco')",
         )
 
         # Title alignment
         TITLE_ALIGNMENT: str = Field(
-            default="center",
+            default='center',
             description="Title alignment: 'left', 'center', or 'right'",
         )
 
         # Table styling
         TABLE_HEADER_COLOR: str = Field(
-            default="F2F2F2",
-            description="Table header background color (hex, without #)",
+            default='F2F2F2',
+            description='Table header background color (hex, without #)',
         )
         TABLE_ZEBRA_COLOR: str = Field(
-            default="FBFBFB",
-            description="Table zebra stripe background color for alternate rows (hex, without #)",
+            default='FBFBFB',
+            description='Table zebra stripe background color for alternate rows (hex, without #)',
         )
 
         MERMAID_JS_URL: str = Field(
-            default="https://cdn.jsdelivr.net/npm/mermaid@11.12.2/dist/mermaid.min.js",
-            description="Mermaid JS CDN URL",
+            default='https://cdn.jsdelivr.net/npm/mermaid@11.12.2/dist/mermaid.min.js',
+            description='Mermaid JS CDN URL',
         )
         MERMAID_JSZIP_URL: str = Field(
-            default="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js",
-            description="JSZip CDN URL (DOCX manipulation)",
+            default='https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js',
+            description='JSZip CDN URL (DOCX manipulation)',
         )
         MERMAID_PNG_SCALE: float = Field(
             default=3.0,
-            description="PNG render resolution multiplier (higher = clearer, larger file)",
+            description='PNG render resolution multiplier (higher = clearer, larger file)',
         )
         MERMAID_DISPLAY_SCALE: float = Field(
             default=1.0,
-            description="Diagram width relative to available page width (<=1 recommended)",
+            description='Diagram width relative to available page width (<=1 recommended)',
         )
         MERMAID_OPTIMIZE_LAYOUT: bool = Field(
             default=False,
-            description="Optimize Mermaid layout: convert LR to TD for graph/flowchart",
+            description='Optimize Mermaid layout: convert LR to TD for graph/flowchart',
         )
         MERMAID_BACKGROUND: str = Field(
-            default="",
-            description="Mermaid background color. Empty = transparent (recommended for Word dark mode). Used only for optional PNG fill.",
+            default='',
+            description='Mermaid background color. Empty = transparent (recommended for Word dark mode). Used only for optional PNG fill.',
         )
 
         MERMAID_CAPTIONS_ENABLE: bool = Field(
             default=True,
-            description="Add figure captions under Mermaid images/charts",
+            description='Add figure captions under Mermaid images/charts',
         )
         MERMAID_CAPTION_STYLE: str = Field(
-            default="Caption",
+            default='Caption',
             description="Paragraph style name for Mermaid captions (uses 'Caption' if available, otherwise creates a safe custom style)",
         )
         MERMAID_CAPTION_PREFIX: str = Field(
-            default="",
+            default='',
             description="Caption prefix label (e.g., 'Figure' or '图'). Empty = auto-detect based on user language.",
         )
 
         MATH_ENABLE: bool = Field(
             default=True,
-            description="Enable LaTeX math block conversion (\\[...\\] and $$...$$) into Word equations",
+            description='Enable LaTeX math block conversion (\\[...\\] and $$...$$) into Word equations',
         )
         MATH_INLINE_DOLLAR_ENABLE: bool = Field(
             default=True,
-            description="Enable inline $...$ math conversion into Word equations (conservative parsing to reduce false positives)",
+            description='Enable inline $...$ math conversion into Word equations (conservative parsing to reduce false positives)',
         )
 
         # Language configuration
         UI_LANGUAGE: str = Field(
-            default="en",
+            default='en',
             description="UI language for export messages. Options: 'en' (English), 'zh' (Chinese)",
         )
 
@@ -269,39 +265,39 @@ class Action:
         )
         TABLE_HEADER_COLOR: Optional[str] = Field(
             default=None,
-            description="Table header background color (hex, without #)",
+            description='Table header background color (hex, without #)',
         )
         TABLE_ZEBRA_COLOR: Optional[str] = Field(
             default=None,
-            description="Table zebra stripe background color for alternate rows (hex, without #)",
+            description='Table zebra stripe background color for alternate rows (hex, without #)',
         )
         MERMAID_PNG_SCALE: Optional[float] = Field(
             default=None,
-            description="PNG render resolution multiplier (higher = clearer, larger file)",
+            description='PNG render resolution multiplier (higher = clearer, larger file)',
         )
         MERMAID_DISPLAY_SCALE: Optional[float] = Field(
             default=None,
-            description="Diagram width relative to available page width (<=1 recommended)",
+            description='Diagram width relative to available page width (<=1 recommended)',
         )
         MERMAID_OPTIMIZE_LAYOUT: Optional[bool] = Field(
             default=None,
-            description="Optimize Mermaid layout: convert LR to TD for graph/flowchart",
+            description='Optimize Mermaid layout: convert LR to TD for graph/flowchart',
         )
         MERMAID_BACKGROUND: Optional[str] = Field(
             default=None,
-            description="Mermaid background color. Empty = transparent (recommended for Word dark mode). Used only for optional PNG fill.",
+            description='Mermaid background color. Empty = transparent (recommended for Word dark mode). Used only for optional PNG fill.',
         )
         MERMAID_CAPTIONS_ENABLE: Optional[bool] = Field(
             default=None,
-            description="Add figure captions under Mermaid images/charts",
+            description='Add figure captions under Mermaid images/charts',
         )
         MATH_ENABLE: Optional[bool] = Field(
             default=None,
-            description="Enable LaTeX math block conversion (\\\\[...\\\\] and $$...$$) into Word equations",
+            description='Enable LaTeX math block conversion (\\\\[...\\\\] and $$...$$) into Word equations',
         )
         MATH_INLINE_DOLLAR_ENABLE: Optional[bool] = Field(
             default=None,
-            description="Enable inline $...$ math conversion into Word equations (conservative parsing to reduce false positives)",
+            description='Enable inline $...$ math conversion into Word equations (conservative parsing to reduce false positives)',
         )
 
     def __init__(self):
@@ -313,19 +309,19 @@ class Action:
         self._citation_refs: List[_CitationRef] = []
         self._bookmark_id_counter: int = 1
         self._active_doc: Optional[Document] = None
-        self._user_lang: str = "en"  # Will be set per-request
+        self._user_lang: str = 'en'  # Will be set per-request
         self._api_token: Optional[str] = None
         self._api_base_url: Optional[str] = None
 
     def _get_lang_key(self, user_language: str) -> str:
         """Convert user language code to i18n key (e.g., 'zh-CN' -> 'zh', 'en-US' -> 'en')."""
-        lang = (user_language or "en").lower().split("-")[0]
-        return lang if lang in self._I18N_MESSAGES else "en"
+        lang = (user_language or 'en').lower().split('-')[0]
+        return lang if lang in self._I18N_MESSAGES else 'en'
 
     def _get_msg(self, key: str, **kwargs) -> str:
         """Get internationalized message by key with optional formatting."""
-        messages = self._I18N_MESSAGES.get(self._user_lang, self._I18N_MESSAGES["en"])
-        msg = messages.get(key, self._I18N_MESSAGES["en"].get(key, key))
+        messages = self._I18N_MESSAGES.get(self._user_lang, self._I18N_MESSAGES['en'])
+        msg = messages.get(key, self._I18N_MESSAGES['en'].get(key, key))
         if kwargs:
             try:
                 return msg.format(**kwargs)
@@ -343,45 +339,43 @@ class Action:
             user_data = {}
 
         return {
-            "user_id": user_data.get("id", "unknown_user"),
-            "user_name": user_data.get("name", "User"),
-            "user_language": user_data.get("language", "en-US"),
+            'user_id': user_data.get('id', 'unknown_user'),
+            'user_name': user_data.get('name', 'User'),
+            'user_language': user_data.get('language', 'en-US'),
         }
 
-    def _get_chat_context(
-        self, body: dict, __metadata__: Optional[dict] = None
-    ) -> Dict[str, str]:
+    def _get_chat_context(self, body: dict, __metadata__: Optional[dict] = None) -> Dict[str, str]:
         """
         Unified extraction of chat context information (chat_id, message_id).
         Prioritizes extraction from body, then metadata.
         """
-        chat_id = ""
-        message_id = ""
+        chat_id = ''
+        message_id = ''
 
         # 1. Try to get from body
         if isinstance(body, dict):
-            chat_id = body.get("chat_id", "")
-            message_id = body.get("id", "")  # message_id is usually 'id' in body
+            chat_id = body.get('chat_id', '')
+            message_id = body.get('id', '')  # message_id is usually 'id' in body
 
             # Check body.metadata as fallback
             if not chat_id or not message_id:
-                body_metadata = body.get("metadata", {})
+                body_metadata = body.get('metadata', {})
                 if isinstance(body_metadata, dict):
                     if not chat_id:
-                        chat_id = body_metadata.get("chat_id", "")
+                        chat_id = body_metadata.get('chat_id', '')
                     if not message_id:
-                        message_id = body_metadata.get("message_id", "")
+                        message_id = body_metadata.get('message_id', '')
 
         # 2. Try to get from __metadata__ (as supplement)
         if __metadata__ and isinstance(__metadata__, dict):
             if not chat_id:
-                chat_id = __metadata__.get("chat_id", "")
+                chat_id = __metadata__.get('chat_id', '')
             if not message_id:
-                message_id = __metadata__.get("message_id", "")
+                message_id = __metadata__.get('message_id', '')
 
         return {
-            "chat_id": str(chat_id).strip(),
-            "message_id": str(message_id).strip(),
+            'chat_id': str(chat_id).strip(),
+            'message_id': str(message_id).strip(),
         }
 
     async def _emit_status(
@@ -392,21 +386,17 @@ class Action:
     ):
         """Emits a status update event."""
         if self.valves.SHOW_STATUS and emitter:
-            await emitter(
-                {"type": "status", "data": {"description": description, "done": done}}
-            )
+            await emitter({'type': 'status', 'data': {'description': description, 'done': done}})
 
     async def _emit_notification(
         self,
         emitter: Optional[Callable[[Any], Awaitable[None]]],
         content: str,
-        ntype: str = "info",
+        ntype: str = 'info',
     ):
         """Emits a notification event (info, success, warning, error)."""
         if emitter:
-            await emitter(
-                {"type": "notification", "data": {"type": ntype, "content": content}}
-            )
+            await emitter({'type': 'notification', 'data': {'type': ntype, 'content': content}})
 
     async def _emit_debug_log(self, emitter, title: str, data: dict):
         """Print structured debug logs in the browser console"""
@@ -424,9 +414,9 @@ class Action:
                 }})();
             """
 
-            await emitter({"type": "execute", "data": {"code": js_code}})
+            await emitter({'type': 'execute', 'data': {'code': js_code}})
         except Exception as e:
-            print(f"Error emitting debug log: {e}")
+            print(f'Error emitting debug log: {e}')
 
     async def action(
         self,
@@ -437,26 +427,22 @@ class Action:
         __metadata__: Optional[dict] = None,
         __request__: Optional[Any] = None,
     ):
-        logger.info(f"action:{__name__}")
+        logger.info(f'action:{__name__}')
 
         # Parse user info
-        user_name = "User"
-        user_id = "unknown_user"
+        user_name = 'User'
+        user_id = 'unknown_user'
         if isinstance(__user__, (list, tuple)):
-            user_name = __user__[0].get("name", "User") if __user__[0] else "User"
-            user_id = (
-                __user__[0]["id"]
-                if __user__ and "id" in __user__[0]
-                else "unknown_user"
-            )
+            user_name = __user__[0].get('name', 'User') if __user__[0] else 'User'
+            user_id = __user__[0]['id'] if __user__ and 'id' in __user__[0] else 'unknown_user'
         elif isinstance(__user__, dict):
-            user_name = __user__.get("name", "User")
-            user_id = __user__.get("id", "unknown_user")
+            user_name = __user__.get('name', 'User')
+            user_id = __user__.get('id', 'unknown_user')
 
         # Apply UserValves if present
         if __user__:
             # Robustly parse UserValves whether it's a dict or Pydantic model
-            raw_valves = __user__.get("valves", {})
+            raw_valves = __user__.get('valves', {})
             if isinstance(raw_valves, self.UserValves):
                 user_valves = raw_valves
             elif isinstance(raw_valves, dict):
@@ -475,13 +461,13 @@ class Action:
 
         # Extract API connection info for file fetching (S3/Object Storage support)
         def _get_default_base_url() -> str:
-            port = os.environ.get("PORT") or "8080"
-            return f"http://localhost:{port}"
+            port = os.environ.get('PORT') or '8080'
+            return f'http://localhost:{port}'
 
         if __request__:
             try:
-                self._api_token = __request__.headers.get("Authorization")
-                self._api_base_url = str(__request__.base_url).rstrip("/")
+                self._api_token = __request__.headers.get('Authorization')
+                self._api_base_url = str(__request__.base_url).rstrip('/')
             except Exception:
                 self._api_token = None
                 self._api_base_url = _get_default_base_url()
@@ -490,115 +476,103 @@ class Action:
             self._api_base_url = _get_default_base_url()
 
         if __event_emitter__:
-            last_assistant_message = body["messages"][-1]
+            last_assistant_message = body['messages'][-1]
 
             await __event_emitter__(
                 {
-                    "type": "status",
-                    "data": {
-                        "description": self._get_msg("converting"),
-                        "done": False,
+                    'type': 'status',
+                    'data': {
+                        'description': self._get_msg('converting'),
+                        'done': False,
                     },
                 }
             )
 
             try:
-                message_content = last_assistant_message["content"]
+                message_content = last_assistant_message['content']
                 if isinstance(message_content, str):
                     if __event_emitter__ and self.valves.SHOW_DEBUG_LOG:
                         debug_data = {}
                         for name, regex in [
-                            ("Details Block", _ALL_DETAILS_RE),
-                            ("Think Block", _THINK_RE),
-                            ("Analysis Block", _ANALYSIS_RE),
+                            ('Details Block', _ALL_DETAILS_RE),
+                            ('Think Block', _THINK_RE),
+                            ('Analysis Block', _ANALYSIS_RE),
                         ]:
                             matches = regex.findall(message_content)
                             if matches:
-                                debug_data[name] = [
-                                    (m[:200] + "...") if len(m) > 200 else m
-                                    for m in matches
-                                ]
+                                debug_data[name] = [(m[:200] + '...') if len(m) > 200 else m for m in matches]
                         if debug_data:
                             await self._emit_debug_log(
                                 __event_emitter__,
-                                "Context Stripping Analysis",
+                                'Context Stripping Analysis',
                                 debug_data,
                             )
 
                         # Log font configuration
                         await self._emit_debug_log(
                             __event_emitter__,
-                            "Font Configuration",
+                            'Font Configuration',
                             {
-                                "Latin Font": self.valves.FONT_LATIN,
-                                "Asian Font": self.valves.FONT_ASIAN,
-                                "Code Font": self.valves.FONT_CODE,
+                                'Latin Font': self.valves.FONT_LATIN,
+                                'Asian Font': self.valves.FONT_ASIAN,
+                                'Code Font': self.valves.FONT_CODE,
                             },
                         )
 
                     message_content = self._strip_reasoning_blocks(message_content)
 
                 if not message_content or not message_content.strip():
-                    await self._emit_notification(
-                        __event_emitter__, self._get_msg("error_no_content"), "error"
-                    )
+                    await self._emit_notification(__event_emitter__, self._get_msg('error_no_content'), 'error')
                     return
 
                 # Generate filename
-                title = ""
+                title = ''
                 chat_ctx = self._get_chat_context(body, __metadata__)
-                chat_id = chat_ctx["chat_id"]
+                chat_id = chat_ctx['chat_id']
 
                 # Fetch chat_title directly via chat_id as it's usually missing in body
-                chat_title = ""
+                chat_title = ''
                 if chat_id:
                     chat_title = await self.fetch_chat_title(chat_id, user_id)
 
-                if (
-                    self.valves.TITLE_SOURCE.strip() == "chat_title"
-                    or not self.valves.TITLE_SOURCE.strip()
-                ):
+                if self.valves.TITLE_SOURCE.strip() == 'chat_title' or not self.valves.TITLE_SOURCE.strip():
                     title = chat_title
-                elif self.valves.TITLE_SOURCE.strip() == "markdown_title":
+                elif self.valves.TITLE_SOURCE.strip() == 'markdown_title':
                     title = self.extract_title(message_content)
-                elif self.valves.TITLE_SOURCE.strip() == "ai_generated":
-                    title = await self.generate_title_using_ai(
-                        body, message_content, user_id, __request__
-                    )
+                elif self.valves.TITLE_SOURCE.strip() == 'ai_generated':
+                    title = await self.generate_title_using_ai(body, message_content, user_id, __request__)
 
                 # Fallback logic
                 if not title:
-                    if self.valves.TITLE_SOURCE.strip() != "chat_title" and chat_title:
+                    if self.valves.TITLE_SOURCE.strip() != 'chat_title' and chat_title:
                         title = chat_title
-                    elif self.valves.TITLE_SOURCE.strip() != "markdown_title":
+                    elif self.valves.TITLE_SOURCE.strip() != 'markdown_title':
                         extracted = self.extract_title(message_content)
                         if extracted:
                             title = extracted
 
                 current_datetime = datetime.datetime.now()
-                formatted_date = current_datetime.strftime("%Y%m%d")
+                formatted_date = current_datetime.strftime('%Y%m%d')
 
-                cleaned_title = self.clean_filename(title) if title else ""
+                cleaned_title = self.clean_filename(title) if title else ''
                 if cleaned_title:
-                    filename = f"{cleaned_title}.docx"
+                    filename = f'{cleaned_title}.docx'
                 else:
                     clean_user = self.clean_filename(user_name)
-                    filename = f"{clean_user}_{formatted_date}.docx"
+                    filename = f'{clean_user}_{formatted_date}.docx'
 
                 # Escape filename for JS string
-                js_filename = filename.replace("\\", "\\\\").replace('"', '\\"')
+                js_filename = filename.replace('\\', '\\\\').replace('"', '\\"')
 
-                top_heading = ""
+                top_heading = ''
                 if chat_title:
                     top_heading = chat_title
                 elif title:
                     top_heading = title
 
                 # Create Word document; if no h1 exists, inject chat title as h1
-                has_h1 = bool(re.search(r"^#\s+.+$", message_content, re.MULTILINE))
-                sources = (
-                    last_assistant_message.get("sources") or body.get("sources") or []
-                )
+                has_h1 = bool(re.search(r'^#\s+.+$', message_content, re.MULTILINE))
+                sources = last_assistant_message.get('sources') or body.get('sources') or []
                 doc = await self.markdown_to_docx(
                     message_content,
                     top_heading=top_heading,
@@ -612,15 +586,15 @@ class Action:
                 doc.save(doc_buffer)
                 doc_buffer.seek(0)
                 file_content = doc_buffer.read()
-                base64_blob = base64.b64encode(file_content).decode("utf-8")
+                base64_blob = base64.b64encode(file_content).decode('utf-8')
 
                 # Trigger file download
                 if __event_call__:
                     await __event_call__(
                         {
-                            "type": "execute",
-                            "data": {
-                                "code": f"""
+                            'type': 'execute',
+                            'data': {
+                                'code': f"""
                                 (async function() {{
                                     const base64Data = "{base64_blob}";
                                     const filename = "{js_filename}";
@@ -1008,91 +982,89 @@ class Action:
 
                 await __event_emitter__(
                     {
-                        "type": "status",
-                        "data": {
-                            "description": self._get_msg("exported"),
-                            "done": True,
+                        'type': 'status',
+                        'data': {
+                            'description': self._get_msg('exported'),
+                            'done': True,
                         },
                     }
                 )
 
                 await self._emit_notification(
                     __event_emitter__,
-                    self._get_msg("success", filename=filename),
-                    "success",
+                    self._get_msg('success', filename=filename),
+                    'success',
                 )
 
-                return {"message": "Download triggered"}
+                return {'message': 'Download triggered'}
 
             except Exception as e:
-                logger.exception(f"Error exporting to Word: {str(e)}")
+                logger.exception(f'Error exporting to Word: {str(e)}')
                 await __event_emitter__(
                     {
-                        "type": "status",
-                        "data": {
-                            "description": self._get_msg("export_failed", error=str(e)),
-                            "done": True,
+                        'type': 'status',
+                        'data': {
+                            'description': self._get_msg('export_failed', error=str(e)),
+                            'done': True,
                         },
                     }
                 )
                 await self._emit_notification(
                     __event_emitter__,
-                    self._get_msg("error_export", error=str(e)),
-                    "error",
+                    self._get_msg('error_export', error=str(e)),
+                    'error',
                 )
 
-    async def generate_title_using_ai(
-        self, body: dict, content: str, user_id: str, request: Any
-    ) -> str:
+    async def generate_title_using_ai(self, body: dict, content: str, user_id: str, request: Any) -> str:
         if not request:
-            return ""
+            return ''
 
         try:
             user_obj = Users.get_user_by_id(user_id)
-            model = body.get("model")
+            model = body.get('model')
 
             payload = {
-                "model": model,
-                "messages": [
+                'model': model,
+                'messages': [
                     {
-                        "role": "system",
-                        "content": "You are a helpful assistant. Generate a short, concise title (max 10 words) for the following text. Do not use quotes. Only output the title.",
+                        'role': 'system',
+                        'content': 'You are a helpful assistant. Generate a short, concise title (max 10 words) for the following text. Do not use quotes. Only output the title.',
                     },
-                    {"role": "user", "content": content[:2000]},  # Limit content length
+                    {'role': 'user', 'content': content[:2000]},  # Limit content length
                 ],
-                "stream": False,
+                'stream': False,
             }
 
             response = await generate_chat_completion(request, payload, user_obj)
-            if response and "choices" in response:
-                return response["choices"][0]["message"]["content"].strip()
+            if response and 'choices' in response:
+                return response['choices'][0]['message']['content'].strip()
         except Exception as e:
-            logger.error(f"Error generating title: {e}")
+            logger.error(f'Error generating title: {e}')
 
-        return ""
+        return ''
 
     def extract_title(self, content: str) -> str:
         """Extract title from Markdown h1/h2 only"""
-        lines = content.split("\n")
+        lines = content.split('\n')
         for line in lines:
             # Match h1-h2 headings only
-            match = re.match(r"^#{1,2}\s+(.+)$", line.strip())
+            match = re.match(r'^#{1,2}\s+(.+)$', line.strip())
             if match:
                 return match.group(1).strip()
-        return ""
+        return ''
 
     def extract_chat_title(self, body: dict) -> str:
         """Extract chat title from common payload fields."""
         if not isinstance(body, dict):
-            return ""
+            return ''
 
         candidates = []
 
-        for key in ("chat", "conversation"):
+        for key in ('chat', 'conversation'):
             if isinstance(body.get(key), dict):
-                candidates.append(body.get(key, {}).get("title", ""))
+                candidates.append(body.get(key, {}).get('title', ''))
 
-        for key in ("title", "chat_title"):
+        for key in ('title', 'chat_title'):
             value = body.get(key)
             if isinstance(value, str):
                 candidates.append(value)
@@ -1100,31 +1072,31 @@ class Action:
         for candidate in candidates:
             if candidate and isinstance(candidate, str):
                 return candidate.strip()
-        return ""
+        return ''
 
     def extract_chat_id(self, body: dict, metadata: Optional[dict]) -> str:
         """Extract chat_id from body or metadata"""
         if isinstance(body, dict):
-            chat_id = body.get("chat_id") or body.get("id")
+            chat_id = body.get('chat_id') or body.get('id')
             if isinstance(chat_id, str) and chat_id.strip():
                 return chat_id.strip()
 
-            for key in ("chat", "conversation"):
+            for key in ('chat', 'conversation'):
                 nested = body.get(key)
                 if isinstance(nested, dict):
-                    nested_id = nested.get("id") or nested.get("chat_id")
+                    nested_id = nested.get('id') or nested.get('chat_id')
                     if isinstance(nested_id, str) and nested_id.strip():
                         return nested_id.strip()
         if isinstance(metadata, dict):
-            chat_id = metadata.get("chat_id")
+            chat_id = metadata.get('chat_id')
             if isinstance(chat_id, str) and chat_id.strip():
                 return chat_id.strip()
-        return ""
+        return ''
 
-    async def fetch_chat_title(self, chat_id: str, user_id: str = "") -> str:
+    async def fetch_chat_title(self, chat_id: str, user_id: str = '') -> str:
         """Fetch chat title from database by chat_id"""
         if not chat_id:
-            return ""
+            return ''
 
         def _load_chat():
             if user_id:
@@ -1136,28 +1108,28 @@ class Action:
         try:
             chat = await asyncio.to_thread(_load_chat)
         except Exception as exc:
-            logger.warning(f"Failed to load chat {chat_id}: {exc}")
-            return ""
+            logger.warning(f'Failed to load chat {chat_id}: {exc}')
+            return ''
 
         if not chat:
-            return ""
+            return ''
 
-        data = getattr(chat, "chat", {}) or {}
-        title = data.get("title") or getattr(chat, "title", "")
-        return title.strip() if isinstance(title, str) else ""
+        data = getattr(chat, 'chat', {}) or {}
+        title = data.get('title') or getattr(chat, 'title', '')
+        return title.strip() if isinstance(title, str) else ''
 
     def clean_filename(self, name: str) -> str:
         """Clean illegal characters from filename and strip emoji."""
         if not isinstance(name, str):
-            return ""
+            return ''
 
         without_emoji = self._remove_emojis(name)
-        cleaned = re.sub(r'[\\/*?:"<>|]', "", without_emoji)
-        cleaned = re.sub(r"\s+", " ", cleaned).strip().strip(".")
+        cleaned = re.sub(r'[\\/*?:"<>|]', '', without_emoji)
+        cleaned = re.sub(r'\s+', ' ', cleaned).strip().strip('.')
         return cleaned[:50].strip()
 
     def _max_embed_image_bytes(self) -> int:
-        mb = getattr(self.valves, "MAX_EMBED_IMAGE_MB", 20)
+        mb = getattr(self.valves, 'MAX_EMBED_IMAGE_MB', 20)
         try:
             mb_i = int(mb)
         except Exception:
@@ -1171,7 +1143,7 @@ class Action:
         m = _OWUI_API_FILE_ID_RE.search(url)
         if not m:
             return None
-        fid = (m.group("id") or "").strip()
+        fid = (m.group('id') or '').strip()
         return fid or None
 
     def _read_file_bytes_limited(self, path: Path, max_bytes: int) -> Optional[bytes]:
@@ -1184,7 +1156,7 @@ class Action:
                     return None
             except Exception:
                 pass
-            with path.open("rb") as f:
+            with path.open('rb') as f:
                 data = f.read(max_bytes + 1)
             if len(data) > max_bytes:
                 return None
@@ -1195,7 +1167,7 @@ class Action:
     def _decode_base64_limited(self, b64: str, max_bytes: int) -> Optional[bytes]:
         if not isinstance(b64, str):
             return None
-        s = re.sub(r"\s+", "", b64.strip())
+        s = re.sub(r'\s+', '', b64.strip())
         if not s:
             return None
 
@@ -1206,7 +1178,7 @@ class Action:
 
         pad = (-len(s)) % 4
         if pad:
-            s = s + ("=" * pad)
+            s = s + ('=' * pad)
         try:
             out = base64.b64decode(s, validate=False)
         except (binascii.Error, ValueError):
@@ -1221,7 +1193,7 @@ class Action:
         m = _DATA_IMAGE_URL_RE.match(url.strip())
         if not m:
             return None
-        b64 = m.group("b64") or ""
+        b64 = m.group('b64') or ''
         return self._decode_base64_limited(b64, max_bytes)
 
     def _read_from_s3(self, s3_path: str, max_bytes: int) -> Optional[bytes]:
@@ -1230,11 +1202,11 @@ class Action:
             return None
 
         # Parse s3://bucket/key
-        if not s3_path.startswith("s3://"):
+        if not s3_path.startswith('s3://'):
             return None
 
         path_without_prefix = s3_path[5:]  # Remove 's3://'
-        parts = path_without_prefix.split("/", 1)
+        parts = path_without_prefix.split('/', 1)
         if len(parts) < 2:
             return None
 
@@ -1242,25 +1214,23 @@ class Action:
         key = parts[1]
 
         # Read S3 config from environment variables
-        endpoint_url = os.environ.get("S3_ENDPOINT_URL")
-        access_key = os.environ.get("S3_ACCESS_KEY_ID")
-        secret_key = os.environ.get("S3_SECRET_ACCESS_KEY")
-        addressing_style = os.environ.get("S3_ADDRESSING_STYLE", "auto")
+        endpoint_url = os.environ.get('S3_ENDPOINT_URL')
+        access_key = os.environ.get('S3_ACCESS_KEY_ID')
+        secret_key = os.environ.get('S3_SECRET_ACCESS_KEY')
+        addressing_style = os.environ.get('S3_ADDRESSING_STYLE', 'auto')
 
         if not all([endpoint_url, access_key, secret_key]):
-            logger.debug(
-                "S3 environment variables not fully configured, skipping S3 direct download."
-            )
+            logger.debug('S3 environment variables not fully configured, skipping S3 direct download.')
             return None
 
         try:
             s3_config = BotoConfig(
-                s3={"addressing_style": addressing_style},
+                s3={'addressing_style': addressing_style},
                 connect_timeout=5,
                 read_timeout=15,
             )
             s3_client = boto3.client(
-                "s3",
+                's3',
                 endpoint_url=endpoint_url,
                 aws_access_key_id=access_key,
                 aws_secret_access_key=secret_key,
@@ -1268,7 +1238,7 @@ class Action:
             )
 
             response = s3_client.get_object(Bucket=bucket, Key=key)
-            body = response["Body"]
+            body = response['Body']
             data = body.read(max_bytes + 1)
             body.close()
 
@@ -1277,58 +1247,54 @@ class Action:
 
             return data
         except Exception as e:
-            logger.warning(f"S3 direct download failed for {s3_path}: {e}")
+            logger.warning(f'S3 direct download failed for {s3_path}: {e}')
             return None
 
-    def _image_bytes_from_owui_file_id(
-        self, file_id: str, max_bytes: int
-    ) -> Optional[bytes]:
+    def _image_bytes_from_owui_file_id(self, file_id: str, max_bytes: int) -> Optional[bytes]:
         if not file_id:
             return None
 
         if Files is None:
-            logger.error(
-                "Files model is not available (import failed). Cannot retrieve file content."
-            )
+            logger.error('Files model is not available (import failed). Cannot retrieve file content.')
             return None
 
         try:
             file_obj = Files.get_file_by_id(file_id)
         except Exception as e:
-            logger.error(f"Files.get_file_by_id({file_id}) failed: {e}")
+            logger.error(f'Files.get_file_by_id({file_id}) failed: {e}')
             return None
 
         if not file_obj:
-            logger.warning(f"File {file_id} not found in database.")
+            logger.warning(f'File {file_id} not found in database.')
             return None
 
         # 1. Try data field (DB stored)
-        data_field = getattr(file_obj, "data", None)
+        data_field = getattr(file_obj, 'data', None)
         if isinstance(data_field, dict):
-            blob_value = data_field.get("bytes")
+            blob_value = data_field.get('bytes')
             if isinstance(blob_value, (bytes, bytearray)):
                 raw = bytes(blob_value)
                 return raw if len(raw) <= max_bytes else None
-            for key in ("b64", "base64", "data"):
+            for key in ('b64', 'base64', 'data'):
                 inline = data_field.get(key)
                 if isinstance(inline, str) and inline.strip():
                     return self._decode_base64_limited(inline, max_bytes)
 
         # 2. Try S3 direct download (fastest for object storage)
-        s3_path = getattr(file_obj, "path", None)
-        if isinstance(s3_path, str) and s3_path.startswith("s3://"):
+        s3_path = getattr(file_obj, 'path', None)
+        if isinstance(s3_path, str) and s3_path.startswith('s3://'):
             s3_data = self._read_from_s3(s3_path, max_bytes)
             if s3_data is not None:
                 return s3_data
 
         # 3. Try file paths (Disk stored)
         # We try multiple path variations to be robust against CWD differences (e.g. Docker vs Local)
-        for attr in ("path", "file_path", "absolute_path"):
+        for attr in ('path', 'file_path', 'absolute_path'):
             candidate = getattr(file_obj, attr, None)
             if isinstance(candidate, str) and candidate.strip():
                 # Skip obviously non-local paths (S3, GCS, HTTP)
-                if re.match(r"^(s3://|gs://|https?://)", candidate, re.IGNORECASE):
-                    logger.debug(f"Skipping local read for non-local path: {candidate}")
+                if re.match(r'^(s3://|gs://|https?://)', candidate, re.IGNORECASE):
+                    logger.debug(f'Skipping local read for non-local path: {candidate}')
                     continue
 
                 p = Path(candidate)
@@ -1341,9 +1307,7 @@ class Action:
                 # Attempt 2: Relative to ./data (Common in OpenWebUI)
                 if not p.is_absolute():
                     try:
-                        raw = self._read_file_bytes_limited(
-                            Path("./data") / p, max_bytes
-                        )
+                        raw = self._read_file_bytes_limited(Path('./data') / p, max_bytes)
                         if raw is not None:
                             return raw
                     except Exception:
@@ -1351,9 +1315,7 @@ class Action:
 
                     # Attempt 3: Relative to /app/backend/data (Docker default)
                     try:
-                        raw = self._read_file_bytes_limited(
-                            Path("/app/backend/data") / p, max_bytes
-                        )
+                        raw = self._read_file_bytes_limited(Path('/app/backend/data') / p, max_bytes)
                         if raw is not None:
                             return raw
                     except Exception:
@@ -1361,12 +1323,12 @@ class Action:
 
         # 4. Try URL (Object Storage / S3 Public URL)
         urls_to_try = []
-        url_attr = getattr(file_obj, "url", None)
+        url_attr = getattr(file_obj, 'url', None)
         if isinstance(url_attr, str) and url_attr:
             urls_to_try.append(url_attr)
 
         if isinstance(data_field, dict):
-            url_data = data_field.get("url")
+            url_data = data_field.get('url')
             if isinstance(url_data, str) and url_data:
                 urls_to_try.append(url_data)
 
@@ -1374,38 +1336,32 @@ class Action:
             import urllib.request
 
             for url in urls_to_try:
-                if not url.startswith(("http://", "https://")):
+                if not url.startswith(('http://', 'https://')):
                     continue
                 try:
-                    logger.info(
-                        f"Attempting to download file {file_id} from URL: {url}"
-                    )
+                    logger.info(f'Attempting to download file {file_id} from URL: {url}')
                     # Use a timeout to avoid hanging
-                    req = urllib.request.Request(
-                        url, headers={"User-Agent": "OpenWebUI-Export-Plugin"}
-                    )
+                    req = urllib.request.Request(url, headers={'User-Agent': 'OpenWebUI-Export-Plugin'})
                     with urllib.request.urlopen(req, timeout=15) as response:
                         if 200 <= response.status < 300:
                             data = response.read(max_bytes + 1)
                             if len(data) <= max_bytes:
                                 return data
                             else:
-                                logger.warning(
-                                    f"File {file_id} from URL is too large (> {max_bytes} bytes)"
-                                )
+                                logger.warning(f'File {file_id} from URL is too large (> {max_bytes} bytes)')
                 except Exception as e:
-                    logger.warning(f"Failed to download {file_id} from {url}: {e}")
+                    logger.warning(f'Failed to download {file_id} from {url}: {e}')
 
         # 5. Try fetching via Local API (Last resort for S3/Object Storage without direct URL)
         # If we have the API token and base URL, we can try to fetch the content through the backend API.
         if self._api_base_url:
-            api_url = f"{self._api_base_url}/api/v1/files/{file_id}/content"
+            api_url = f'{self._api_base_url}/api/v1/files/{file_id}/content'
             try:
                 import urllib.request
 
-                headers = {"User-Agent": "OpenWebUI-Export-Plugin"}
+                headers = {'User-Agent': 'OpenWebUI-Export-Plugin'}
                 if self._api_token:
-                    headers["Authorization"] = self._api_token
+                    headers['Authorization'] = self._api_token
 
                 req = urllib.request.Request(api_url, headers=headers)
                 with urllib.request.urlopen(req, timeout=15) as response:
@@ -1418,27 +1374,23 @@ class Action:
                 pass
 
         # 6. Try direct content attributes (last ditch)
-        for attr in ("content", "blob", "data"):
+        for attr in ('content', 'blob', 'data'):
             raw = getattr(file_obj, attr, None)
             if isinstance(raw, (bytes, bytearray)):
                 b = bytes(raw)
                 return b if len(b) <= max_bytes else None
 
-        logger.warning(
-            f"File {file_id} found but no content accessible. Attributes: {dir(file_obj)}"
-        )
+        logger.warning(f'File {file_id} found but no content accessible. Attributes: {dir(file_obj)}')
         return None
 
     def _add_image_placeholder(self, paragraph, alt: str, reason: str):
-        label = (alt or "").strip() or "image"
-        msg = f"[{label} not embedded: {reason}]"
+        label = (alt or '').strip() or 'image'
+        msg = f'[{label} not embedded: {reason}]'
         self._add_text_run(paragraph, msg, bold=False, italic=False, strike=False)
 
-    def _try_embed_image(
-        self, paragraph, image_bytes: bytes
-    ) -> Tuple[bool, Optional[str]]:
+    def _try_embed_image(self, paragraph, image_bytes: bytes) -> Tuple[bool, Optional[str]]:
         if not image_bytes:
-            return False, "empty image bytes"
+            return False, 'empty image bytes'
         try:
             run = paragraph.add_run()
             width = None
@@ -1454,44 +1406,40 @@ class Action:
 
     def _embed_markdown_image(self, paragraph, alt: str, url: str):
         max_bytes = self._max_embed_image_bytes()
-        u = (url or "").strip()
+        u = (url or '').strip()
         if not u:
-            self._add_image_placeholder(paragraph, alt, "missing URL")
+            self._add_image_placeholder(paragraph, alt, 'missing URL')
             return
 
         image_bytes: Optional[bytes] = None
-        if u.lower().startswith("data:"):
+        if u.lower().startswith('data:'):
             image_bytes = self._image_bytes_from_data_url(u, max_bytes)
             if image_bytes is None:
                 self._add_image_placeholder(
                     paragraph,
                     alt,
-                    f"invalid data URL or exceeds {self.valves.MAX_EMBED_IMAGE_MB}MB",
+                    f'invalid data URL or exceeds {self.valves.MAX_EMBED_IMAGE_MB}MB',
                 )
                 return
         else:
             file_id = self._extract_owui_api_file_id(u)
             if not file_id:
                 # External images are not fetched; treat as non-embeddable.
-                self._add_image_placeholder(paragraph, alt, "external URL")
+                self._add_image_placeholder(paragraph, alt, 'external URL')
                 return
             image_bytes = self._image_bytes_from_owui_file_id(file_id, max_bytes)
             if image_bytes is None:
-                self._add_image_placeholder(
-                    paragraph, alt, f"file unavailable ({file_id})"
-                )
+                self._add_image_placeholder(paragraph, alt, f'file unavailable ({file_id})')
                 return
 
         success, error_msg = self._try_embed_image(paragraph, image_bytes)
         if not success:
-            self._add_image_placeholder(
-                paragraph, alt, f"unsupported image type: {error_msg}"
-            )
+            self._add_image_placeholder(paragraph, alt, f'unsupported image type: {error_msg}')
 
     async def markdown_to_docx(
         self,
         markdown_text: str,
-        top_heading: str = "",
+        top_heading: str = '',
         has_h1: bool = False,
         sources: Optional[List[dict]] = None,
         event_emitter: Optional[Callable] = None,
@@ -1524,15 +1472,15 @@ class Action:
                 # Use Title style (level 0) for the main document title
                 self.add_heading(doc, clean_title, 0)
 
-            lines = markdown_text.split("\n")
+            lines = markdown_text.split('\n')
             i = 0
             in_code_block = False
             code_block_content = []
-            code_block_info_raw = ""
-            code_block_lang = ""
+            code_block_info_raw = ''
+            code_block_lang = ''
             code_block_attrs: List[str] = []
             in_math_block = False
-            math_block_delim = ""
+            math_block_delim = ''
             math_block_lines: List[str] = []
             in_list = False
             list_items = []
@@ -1547,10 +1495,10 @@ class Action:
                     progress = int((i / total_lines) * 100)
                     await event_emitter(
                         {
-                            "type": "status",
-                            "data": {
-                                "description": f"{self._get_msg('converting')} ({progress}%)",
-                                "done": False,
+                            'type': 'status',
+                            'data': {
+                                'description': f'{self._get_msg("converting")} ({progress}%)',
+                                'done': False,
                             },
                         }
                     )
@@ -1572,7 +1520,7 @@ class Action:
 
                     if not in_math_block:
                         stripped = line.strip()
-                        if stripped in (r"\[", "$$"):
+                        if stripped in (r'\[', '$$'):
                             if in_list and list_items:
                                 self.add_list_to_doc(doc, list_items, list_type)
                                 list_items = []
@@ -1584,12 +1532,12 @@ class Action:
                             continue
                     else:
                         stripped = line.strip()
-                        close = r"\]" if math_block_delim == r"\[" else "$$"
+                        close = r'\]' if math_block_delim == r'\[' else '$$'
                         if stripped == close:
                             in_math_block = False
-                            latex = "\n".join(math_block_lines).strip()
+                            latex = '\n'.join(math_block_lines).strip()
                             self._add_display_equation(doc, latex)
-                            math_block_delim = ""
+                            math_block_delim = ''
                             math_block_lines = []
                             i += 1
                             continue
@@ -1598,7 +1546,7 @@ class Action:
                         continue
 
                 # Handle code blocks
-                if line.strip().startswith("```"):
+                if line.strip().startswith('```'):
                     if not in_code_block:
                         # Process pending list first
                         if in_list and list_items:
@@ -1608,21 +1556,19 @@ class Action:
 
                         in_code_block = True
                         code_block_info_raw = line.strip()[3:].strip()
-                        code_block_lang, code_block_attrs = self._parse_fence_info(
-                            code_block_info_raw
-                        )
+                        code_block_lang, code_block_attrs = self._parse_fence_info(code_block_info_raw)
                         code_block_content = []
                     else:
                         # End code block
                         in_code_block = False
-                        code_text = "\n".join(code_block_content)
-                        if code_block_lang.lower() == "mermaid":
+                        code_text = '\n'.join(code_block_content)
+                        if code_block_lang.lower() == 'mermaid':
                             self._insert_mermaid_placeholder(doc, code_text)
                         else:
                             self.add_code_block(doc, code_text, code_block_lang)
                         code_block_content = []
-                        code_block_info_raw = ""
-                        code_block_lang = ""
+                        code_block_info_raw = ''
+                        code_block_lang = ''
                         code_block_attrs = []
                     i += 1
                     continue
@@ -1633,7 +1579,7 @@ class Action:
                     continue
 
                 # Handle tables
-                if line.strip().startswith("|") and line.strip().endswith("|"):
+                if line.strip().startswith('|') and line.strip().endswith('|'):
                     # Process pending list first
                     if in_list and list_items:
                         self.add_list_to_doc(doc, list_items, list_type)
@@ -1641,14 +1587,14 @@ class Action:
                         in_list = False
 
                     table_lines = []
-                    while i < len(lines) and lines[i].strip().startswith("|"):
+                    while i < len(lines) and lines[i].strip().startswith('|'):
                         table_lines.append(lines[i])
                         i += 1
                     self.add_table(doc, table_lines)
                     continue
 
                 # Handle headings
-                header_match = re.match(r"^(#{1,6})\s+(.+)$", line.strip())
+                header_match = re.match(r'^(#{1,6})\s+(.+)$', line.strip())
                 if header_match:
                     # Process pending list first
                     if in_list and list_items:
@@ -1663,35 +1609,35 @@ class Action:
                     continue
 
                 # Handle unordered lists
-                unordered_match = re.match(r"^(\s*)[-*+]\s+(.+)$", line)
+                unordered_match = re.match(r'^(\s*)[-*+]\s+(.+)$', line)
                 if unordered_match:
-                    if not in_list or list_type != "unordered":
+                    if not in_list or list_type != 'unordered':
                         if in_list and list_items:
                             self.add_list_to_doc(doc, list_items, list_type)
                             list_items = []
                         in_list = True
-                        list_type = "unordered"
+                        list_type = 'unordered'
                     indent = len(unordered_match.group(1)) // 2
                     list_items.append((indent, unordered_match.group(2)))
                     i += 1
                     continue
 
                 # Handle ordered lists
-                ordered_match = re.match(r"^(\s*)\d+[.)]\s+(.+)$", line)
+                ordered_match = re.match(r'^(\s*)\d+[.)]\s+(.+)$', line)
                 if ordered_match:
-                    if not in_list or list_type != "ordered":
+                    if not in_list or list_type != 'ordered':
                         if in_list and list_items:
                             self.add_list_to_doc(doc, list_items, list_type)
                             list_items = []
                         in_list = True
-                        list_type = "ordered"
+                        list_type = 'ordered'
                     indent = len(ordered_match.group(1)) // 2
                     list_items.append((indent, ordered_match.group(2)))
                     i += 1
                     continue
 
                 # Handle blockquotes
-                if line.strip().startswith(">"):
+                if line.strip().startswith('>'):
                     # Process pending list first
                     if in_list and list_items:
                         self.add_list_to_doc(doc, list_items, list_type)
@@ -1700,16 +1646,16 @@ class Action:
 
                     # Collect consecutive quote lines
                     blockquote_lines = []
-                    while i < len(lines) and lines[i].strip().startswith(">"):
+                    while i < len(lines) and lines[i].strip().startswith('>'):
                         # Remove leading > and optional space
-                        quote_line = re.sub(r"^>\s?", "", lines[i])
+                        quote_line = re.sub(r'^>\s?', '', lines[i])
                         blockquote_lines.append(quote_line)
                         i += 1
-                    self.add_blockquote(doc, "\n".join(blockquote_lines))
+                    self.add_blockquote(doc, '\n'.join(blockquote_lines))
                     continue
 
                 # Handle horizontal rules
-                if re.match(r"^[-*_]{3,}$", line.strip()):
+                if re.match(r'^[-*_]{3,}$', line.strip()):
                     # Process pending list first
                     if in_list and list_items:
                         self.add_list_to_doc(doc, list_items, list_type)
@@ -1745,10 +1691,10 @@ class Action:
 
             # If math block wasn't closed, render it as plain text for robustness.
             if in_math_block and math_block_lines:
-                self.add_paragraph(doc, r"\[")
+                self.add_paragraph(doc, r'\[')
                 for l in math_block_lines:
                     self.add_paragraph(doc, l)
-                self.add_paragraph(doc, r"\]")
+                self.add_paragraph(doc, r'\]')
 
             if self._citation_refs:
                 self._add_references_section(doc)
@@ -1760,11 +1706,11 @@ class Action:
     def _extract_single_line_math(self, line: str) -> Optional[str]:
         s = line.strip()
         # \[ ... \]
-        m = re.match(r"^\\\[(.*)\\\]$", s)
+        m = re.match(r'^\\\[(.*)\\\]$', s)
         if m:
             return m.group(1).strip()
         # $$ ... $$
-        m = re.match(r"^\$\$(.*)\$\$$", s)
+        m = re.match(r'^\$\$(.*)\$\$$', s)
         if m:
             return m.group(1).strip()
         return None
@@ -1782,23 +1728,23 @@ class Action:
         cur = text
         for _ in range(10):
             prev = cur
-            cur = _ALL_DETAILS_RE.sub("", cur)
-            cur = _THINK_RE.sub("", cur)
-            cur = _ANALYSIS_RE.sub("", cur)
+            cur = _ALL_DETAILS_RE.sub('', cur)
+            cur = _THINK_RE.sub('', cur)
+            cur = _ANALYSIS_RE.sub('', cur)
             if cur == prev:
                 break
 
         # Clean up excessive blank lines left by removals.
-        cur = re.sub(r"\n{4,}", "\n\n\n", cur)
+        cur = re.sub(r'\n{4,}', '\n\n\n', cur)
         return cur
 
     def _add_display_equation(self, doc: Document, latex: str):
-        latex = (latex or "").strip()
+        latex = (latex or '').strip()
         if not latex:
             return
 
         if not LATEX_MATH_AVAILABLE:
-            self.add_code_block(doc, latex, "latex")
+            self.add_code_block(doc, latex, 'latex')
             return
 
         try:
@@ -1808,12 +1754,12 @@ class Action:
             para.alignment = WD_ALIGN_PARAGRAPH.CENTER
             cast(Any, para)._p.append(self._wrap_omml_for_word(omml))
         except Exception as exc:
-            logger.warning(f"Math conversion failed; falling back to text: {exc}")
-            self.add_code_block(doc, latex, "latex")
+            logger.warning(f'Math conversion failed; falling back to text: {exc}')
+            self.add_code_block(doc, latex, 'latex')
 
     def _wrap_omml_for_word(self, omml: str):
-        m_ns = "http://schemas.openxmlformats.org/officeDocument/2006/math"
-        w_ns = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+        m_ns = 'http://schemas.openxmlformats.org/officeDocument/2006/math'
+        w_ns = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'
         # Keep the OMML payload as-is, but ensure it has the math namespace declared.
         xml = f'<m:oMathPara xmlns:m="{m_ns}" xmlns:w="{w_ns}">{omml}</m:oMathPara>'
         return parse_xml(xml)
@@ -1828,13 +1774,13 @@ class Action:
             if not isinstance(source, dict):
                 continue
 
-            documents = source.get("document") or []
-            metadatas = source.get("metadata") or []
-            src_info = source.get("source") or {}
+            documents = source.get('document') or []
+            metadatas = source.get('metadata') or []
+            src_info = source.get('source') or {}
 
-            src_name = src_info.get("name") if isinstance(src_info, dict) else None
-            src_id_default = src_info.get("id") if isinstance(src_info, dict) else None
-            src_urls = src_info.get("urls") if isinstance(src_info, dict) else None
+            src_name = src_info.get('name') if isinstance(src_info, dict) else None
+            src_id_default = src_info.get('id') if isinstance(src_info, dict) else None
+            src_urls = src_info.get('urls') if isinstance(src_info, dict) else None
 
             if not isinstance(documents, list):
                 documents = []
@@ -1846,7 +1792,7 @@ class Action:
                 if not isinstance(meta, dict):
                     meta = {}
 
-                source_id = meta.get("source") or src_id_default or "N/A"
+                source_id = meta.get('source') or src_id_default or 'N/A'
                 source_id_str = str(source_id)
 
                 if source_id_str not in citation_idx_map:
@@ -1857,31 +1803,23 @@ class Action:
                     continue
 
                 url: Optional[str] = None
-                if isinstance(source_id, str) and re.match(r"^https?://", source_id):
+                if isinstance(source_id, str) and re.match(r'^https?://', source_id):
                     url = source_id
-                elif isinstance(meta.get("url"), str) and re.match(
-                    r"^https?://", meta["url"]
-                ):
-                    url = meta["url"]
+                elif isinstance(meta.get('url'), str) and re.match(r'^https?://', meta['url']):
+                    url = meta['url']
                 elif isinstance(src_urls, list) and src_urls:
-                    if isinstance(src_urls[0], str) and re.match(
-                        r"^https?://", src_urls[0]
-                    ):
+                    if isinstance(src_urls[0], str) and re.match(r'^https?://', src_urls[0]):
                         url = src_urls[0]
 
                 title = (
-                    (meta.get("title") if isinstance(meta.get("title"), str) else None)
-                    or (meta.get("name") if isinstance(meta.get("name"), str) else None)
-                    or (
-                        src_name
-                        if isinstance(src_name, str) and src_name.strip()
-                        else None
-                    )
+                    (meta.get('title') if isinstance(meta.get('title'), str) else None)
+                    or (meta.get('name') if isinstance(meta.get('name'), str) else None)
+                    or (src_name if isinstance(src_name, str) and src_name.strip() else None)
                     or (url if url else None)
                     or source_id_str
                 )
 
-                anchor = f"OWUIRef{idx}"
+                anchor = f'OWUIRef{idx}'
                 refs_by_idx[idx] = _CitationRef(
                     idx=idx,
                     anchor=anchor,
@@ -1896,29 +1834,29 @@ class Action:
         bookmark_id = self._bookmark_id_counter
         self._bookmark_id_counter += 1
 
-        start = OxmlElement("w:bookmarkStart")
-        start.set(qn("w:id"), str(bookmark_id))
-        start.set(qn("w:name"), name)
+        start = OxmlElement('w:bookmarkStart')
+        start.set(qn('w:id'), str(bookmark_id))
+        start.set(qn('w:name'), name)
 
-        end = OxmlElement("w:bookmarkEnd")
-        end.set(qn("w:id"), str(bookmark_id))
+        end = OxmlElement('w:bookmarkEnd')
+        end.set(qn('w:id'), str(bookmark_id))
 
         p = cast(Any, paragraph)._p
         p.insert(0, start)
         p.append(end)
 
     def _add_internal_hyperlink(self, paragraph, display_text: str, anchor: str):
-        hyperlink = OxmlElement("w:hyperlink")
-        hyperlink.set(qn("w:anchor"), anchor)
+        hyperlink = OxmlElement('w:hyperlink')
+        hyperlink.set(qn('w:anchor'), anchor)
 
-        new_run = OxmlElement("w:r")
-        rPr = OxmlElement("w:rPr")
-        rStyle = OxmlElement("w:rStyle")
-        rStyle.set(qn("w:val"), "Hyperlink")
+        new_run = OxmlElement('w:r')
+        rPr = OxmlElement('w:rPr')
+        rStyle = OxmlElement('w:rStyle')
+        rStyle.set(qn('w:val'), 'Hyperlink')
         rPr.append(rStyle)
 
         new_run.append(rPr)
-        t = OxmlElement("w:t")
+        t = OxmlElement('w:t')
         t.text = display_text
         new_run.append(t)
 
@@ -1926,28 +1864,26 @@ class Action:
         cast(Any, paragraph)._p.append(hyperlink)
 
     def _add_references_section(self, doc: Document):
-        self.add_heading(doc, self._get_msg("references"), 2)
+        self.add_heading(doc, self._get_msg('references'), 2)
 
         for ref in self._citation_refs:
-            para = doc.add_paragraph(style="List Number")
+            para = doc.add_paragraph(style='List Number')
             self._add_bookmark(para, ref.anchor)
             # Include URL as an external link when available.
             if ref.url:
                 self._add_hyperlink(para, ref.title, ref.url, display_text=ref.title)
             else:
-                self._add_text_run(
-                    para, ref.title, bold=False, italic=False, strike=False
-                )
+                self._add_text_run(para, ref.title, bold=False, italic=False, strike=False)
 
     def _parse_fence_info(self, info_raw: str) -> Tuple[str, List[str]]:
-        parts = [p for p in (info_raw or "").split() if p.strip()]
+        parts = [p for p in (info_raw or '').split() if p.strip()]
         if not parts:
-            return "", []
+            return '', []
         return parts[0], parts[1:]
 
     def _normalize_mermaid_text(self, source: str) -> str:
-        text = (source or "").replace("\r\n", "\n").replace("\r", "\n").strip()
-        return text + "\n"
+        text = (source or '').replace('\r\n', '\n').replace('\r', '\n').strip()
+        return text + '\n'
 
     def _prepare_mermaid_for_js(self, source: str) -> str:
         """
@@ -1964,60 +1900,54 @@ class Action:
         We insert a small tEXt chunk so each placeholder is unique, without changing
         dimensions or requiring external imaging libraries.
         """
-        if not png_bytes.startswith(b"\x89PNG\r\n\x1a\n"):
+        if not png_bytes.startswith(b'\x89PNG\r\n\x1a\n'):
             return png_bytes
 
-        keyword_b = (keyword or "owui").encode("latin-1", errors="ignore")[:79]
-        keyword_b = keyword_b.replace(b"\x00", b"") or b"owui"
-        value_b = (value or "").encode("latin-1", errors="ignore")
-        data = keyword_b + b"\x00" + value_b
-        chunk_type = b"tEXt"
+        keyword_b = (keyword or 'owui').encode('latin-1', errors='ignore')[:79]
+        keyword_b = keyword_b.replace(b'\x00', b'') or b'owui'
+        value_b = (value or '').encode('latin-1', errors='ignore')
+        data = keyword_b + b'\x00' + value_b
+        chunk_type = b'tEXt'
         crc = zlib.crc32(chunk_type + data) & 0xFFFFFFFF
-        chunk = (
-            struct.pack("!I", len(data)) + chunk_type + data + struct.pack("!I", crc)
-        )
+        chunk = struct.pack('!I', len(data)) + chunk_type + data + struct.pack('!I', crc)
 
         out = bytearray()
         out.extend(png_bytes[:8])
         offset = 8
         inserted = False
         while offset + 8 <= len(png_bytes):
-            length = struct.unpack("!I", png_bytes[offset : offset + 4])[0]
+            length = struct.unpack('!I', png_bytes[offset : offset + 4])[0]
             ctype = png_bytes[offset + 4 : offset + 8]
             chunk_total = 12 + length
             if offset + chunk_total > len(png_bytes):
                 break
-            if ctype == b"IEND" and not inserted:
+            if ctype == b'IEND' and not inserted:
                 out.extend(chunk)
                 inserted = True
             out.extend(png_bytes[offset : offset + chunk_total])
             offset += chunk_total
-            if ctype == b"IEND":
+            if ctype == b'IEND':
                 break
         if not inserted:
             return png_bytes
         return bytes(out)
 
     def _make_mermaid_placeholder_png(self, seed: str) -> bytes:
-        return self._png_with_text_chunk(_TRANSPARENT_1PX_PNG, "owui", seed)
+        return self._png_with_text_chunk(_TRANSPARENT_1PX_PNG, 'owui', seed)
 
     def _dummy_mermaid_svg_bytes(self) -> bytes:
-        return (
-            '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1" viewBox="0 0 1 1"></svg>'
-        ).encode("utf-8")
+        return ('<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1" viewBox="0 0 1 1"></svg>').encode('utf-8')
 
     def _insert_mermaid_placeholder(self, doc: Document, mermaid_source: str):
         caption_title: Optional[str] = (
-            self._extract_mermaid_title(mermaid_source)
-            if self.valves.MERMAID_CAPTIONS_ENABLE
-            else None
+            self._extract_mermaid_title(mermaid_source) if self.valves.MERMAID_CAPTIONS_ENABLE else None
         )
 
         source_for_render = mermaid_source
         if self.valves.MERMAID_OPTIMIZE_LAYOUT:
             source_for_render = re.sub(
-                r"^(graph|flowchart)\s+LR\b",
-                r"\1 TD",
+                r'^(graph|flowchart)\s+LR\b',
+                r'\1 TD',
                 source_for_render,
                 flags=re.MULTILINE | re.IGNORECASE,
             )
@@ -2025,17 +1955,15 @@ class Action:
 
         self._mermaid_placeholder_counter += 1
         seed = hashlib.sha256(
-            f"{self._mermaid_placeholder_counter}\n{source_for_render}".encode(
-                "utf-8", errors="replace"
-            )
+            f'{self._mermaid_placeholder_counter}\n{source_for_render}'.encode('utf-8', errors='replace')
         ).hexdigest()[:16]
         png_bytes = self._make_mermaid_placeholder_png(seed)
 
         try:
             shape = doc.add_picture(cast(Any, io.BytesIO(png_bytes)))
         except Exception as e:
-            logger.warning(f"Failed to add Mermaid placeholder image: {e}")
-            self.add_paragraph(doc, f"[Mermaid placeholder failed: {e}]")
+            logger.warning(f'Failed to add Mermaid placeholder image: {e}')
+            self.add_paragraph(doc, f'[Mermaid placeholder failed: {e}]')
             return
         try:
             doc.paragraphs[-1].alignment = WD_ALIGN_PARAGRAPH.CENTER
@@ -2049,23 +1977,23 @@ class Action:
             encoded = quote(source_for_render)
             inline = shape._inline
             docPr = inline.docPr
-            docPr.set("descr", f"MERMAID_SRC:{encoded}")
-            docPr.set("title", "Mermaid Diagram Placeholder")
+            docPr.set('descr', f'MERMAID_SRC:{encoded}')
+            docPr.set('title', 'Mermaid Diagram Placeholder')
         except Exception as exc:
-            logger.warning(f"Failed to annotate Mermaid placeholder: {exc}")
+            logger.warning(f'Failed to annotate Mermaid placeholder: {exc}')
 
         self._add_mermaid_caption(doc, caption_title)
 
     def _extract_mermaid_title(self, source: str) -> Optional[str]:
-        lines = self._normalize_mermaid_text(source).split("\n")
+        lines = self._normalize_mermaid_text(source).split('\n')
         header_found = False
         for raw in lines:
             line = raw.strip()
             if not line:
                 continue
-            if line.startswith("%%{") and line.endswith("}%%"):
+            if line.startswith('%%{') and line.endswith('}%%'):
                 continue
-            if line.startswith("%%"):
+            if line.startswith('%%'):
                 continue
             # diagram header line
             if not header_found:
@@ -2074,12 +2002,12 @@ class Action:
                 # - radar-beta title Foo
                 # - xychart-beta title: "Foo"
                 mt = re.match(
-                    r"^(?P<header>\S.*?)(?:\s+title\s*:?\s+)(?P<title>.+)$",
+                    r'^(?P<header>\S.*?)(?:\s+title\s*:?\s+)(?P<title>.+)$',
                     line,
                     re.IGNORECASE,
                 )
                 if mt:
-                    title = (mt.group("title") or "").strip().strip('"').strip("'")
+                    title = (mt.group('title') or '').strip().strip('"').strip("'")
                     if title:
                         return title
                 continue
@@ -2088,7 +2016,7 @@ class Action:
             m = re.match(r'^title\s*:?\s+"(.+)"\s*$', line, re.IGNORECASE)
             if m:
                 return m.group(1).strip()
-            m = re.match(r"^title\s*:?\s+(.+)$", line, re.IGNORECASE)
+            m = re.match(r'^title\s*:?\s+(.+)$', line, re.IGNORECASE)
             if m:
                 return m.group(1).strip().strip('"').strip("'")
         return None
@@ -2098,24 +2026,24 @@ class Action:
         Removes Mermaid title directives from the source before rendering.
         Captions already carry the title.
         """
-        lines = self._normalize_mermaid_text(source).split("\n")
+        lines = self._normalize_mermaid_text(source).split('\n')
         out: List[str] = []
         header_found = False
         title_stripped = False
         meaningful_after_header = False
 
         for raw in lines:
-            line = raw.rstrip("\n")
+            line = raw.rstrip('\n')
             stripped = line.strip()
 
             if not stripped:
                 out.append(line)
                 continue
 
-            if stripped.startswith("%%{") and stripped.endswith("}%%"):
+            if stripped.startswith('%%{') and stripped.endswith('}%%'):
                 out.append(line)
                 continue
-            if stripped.startswith("%%"):
+            if stripped.startswith('%%'):
                 out.append(line)
                 continue
 
@@ -2125,12 +2053,12 @@ class Action:
                 # - radar-beta title Foo
                 # - xychart-beta title: "Foo"
                 mt = re.match(
-                    r"^(?P<header>\S.*?)(?:\s+title\s*:?\s+)(?P<title>.+)$",
+                    r'^(?P<header>\S.*?)(?:\s+title\s*:?\s+)(?P<title>.+)$',
                     stripped,
                     re.IGNORECASE,
                 )
                 if mt:
-                    cleaned = (mt.group("header") or "").strip()
+                    cleaned = (mt.group('header') or '').strip()
                     out.append(cleaned if cleaned else stripped)
                     title_stripped = True
                     continue
@@ -2147,17 +2075,17 @@ class Action:
             meaningful_after_header = True
             out.append(line)
 
-        return "\n".join(out).strip() + "\n"
+        return '\n'.join(out).strip() + '\n'
 
     def _ensure_caption_style(self, doc: Document) -> str:
         if self._caption_style_name is not None:
             return self._caption_style_name
 
-        style_name = (self.valves.MERMAID_CAPTION_STYLE or "").strip()
-        if style_name == "":
+        style_name = (self.valves.MERMAID_CAPTION_STYLE or '').strip()
+        if style_name == '':
             # Empty means: do not apply a caption style.
-            self._caption_style_name = ""
-            return ""
+            self._caption_style_name = ''
+            return ''
 
         # Prefer existing style if present.
         try:
@@ -2168,8 +2096,8 @@ class Action:
             pass
 
         # If user requested "Caption" but it's missing, create a safe custom style name.
-        if style_name.lower() == "caption":
-            style_name = "OWUI Caption"
+        if style_name.lower() == 'caption':
+            style_name = 'OWUI Caption'
 
         try:
             _ = doc.styles[style_name]
@@ -2180,7 +2108,7 @@ class Action:
 
         try:
             style = doc.styles.add_style(style_name, WD_STYLE_TYPE.PARAGRAPH)
-            style.font.name = "Calibri"
+            style.font.name = 'Calibri'
             style.font.size = Pt(9)
             style.font.color.rgb = RGBColor(80, 80, 80)
             style.paragraph_format.space_before = Pt(2)
@@ -2188,28 +2116,28 @@ class Action:
             self._caption_style_name = style_name
             return style_name
         except Exception:
-            self._caption_style_name = "Normal"
-            return "Normal"
+            self._caption_style_name = 'Normal'
+            return 'Normal'
 
     def _add_mermaid_caption(self, doc: Document, title: Optional[str]):
         if not self.valves.MERMAID_CAPTIONS_ENABLE:
             return
 
         # Use configured prefix, or auto-detect from user language
-        prefix = (self.valves.MERMAID_CAPTION_PREFIX or "").strip()
-        if prefix == "":
-            prefix = self._get_msg("figure_prefix")
+        prefix = (self.valves.MERMAID_CAPTION_PREFIX or '').strip()
+        if prefix == '':
+            prefix = self._get_msg('figure_prefix')
 
-        if prefix == "" and not title:
+        if prefix == '' and not title:
             return
 
         self._mermaid_figure_counter += 1
-        if prefix == "":
-            caption = title or ""
+        if prefix == '':
+            caption = title or ''
         else:
-            base = f"{prefix} {self._mermaid_figure_counter}"
-            caption = f"{base}: {title}" if title else base
-        if caption == "":
+            base = f'{prefix} {self._mermaid_figure_counter}'
+            caption = f'{base}: {title}' if title else base
+        if caption == '':
             return
 
         para = doc.add_paragraph()
@@ -2229,40 +2157,40 @@ class Action:
 
         try:
             pkg = doc.part.package
-            partname = pkg.next_partname("/word/media/image%d.svg")
+            partname = pkg.next_partname('/word/media/image%d.svg')
             from docx.opc.part import Part
 
-            svg_part = Part(partname, "image/svg+xml", svg_bytes)
+            svg_part = Part(partname, 'image/svg+xml', svg_bytes)
             rid_svg = doc.part.relate_to(svg_part, RT.IMAGE)
 
             inline = inline_shape._inline
-            blips = inline.xpath(".//a:blip")
+            blips = inline.xpath('.//a:blip')
             if not blips:
                 return
             blip = blips[0]
 
-            existing = blip.xpath(".//asvg:svgBlip")
+            existing = blip.xpath('.//asvg:svgBlip')
             if existing:
-                existing[0].set(qn("r:embed"), rid_svg)
+                existing[0].set(qn('r:embed'), rid_svg)
                 return
 
-            extLst = OxmlElement("a:extLst")
-            ext = OxmlElement("a:ext")
-            ext.set("uri", "{96DAC541-7B7A-43D3-8B79-37D633B846F1}")
+            extLst = OxmlElement('a:extLst')
+            ext = OxmlElement('a:ext')
+            ext.set('uri', '{96DAC541-7B7A-43D3-8B79-37D633B846F1}')
 
-            svgBlip = OxmlElement("asvg:svgBlip")
-            svgBlip.set(qn("r:embed"), rid_svg)
+            svgBlip = OxmlElement('asvg:svgBlip')
+            svgBlip.set(qn('r:embed'), rid_svg)
             ext.append(svgBlip)
             extLst.append(ext)
             blip.append(extLst)
         except Exception as exc:
-            logger.warning(f"Failed to attach SVG blip; keeping PNG fallback: {exc}")
+            logger.warning(f'Failed to attach SVG blip; keeping PNG fallback: {exc}')
 
     # (Mermaid warning paragraphs removed)
 
     def set_document_default_font(self, doc: Document):
         """Set document default font using configured fonts."""
-        style = doc.styles["Normal"]
+        style = doc.styles['Normal']
         font = style.font
         font.name = self.valves.FONT_LATIN
         font.size = Pt(11)
@@ -2272,22 +2200,20 @@ class Action:
         rFonts = rPr.get_or_add_rFonts()
 
         # Set Latin and Asian fonts explicitly
-        rFonts.set(qn("w:ascii"), self.valves.FONT_LATIN)
-        rFonts.set(qn("w:hAnsi"), self.valves.FONT_LATIN)
-        rFonts.set(qn("w:eastAsia"), self.valves.FONT_ASIAN)
+        rFonts.set(qn('w:ascii'), self.valves.FONT_LATIN)
+        rFonts.set(qn('w:hAnsi'), self.valves.FONT_LATIN)
+        rFonts.set(qn('w:eastAsia'), self.valves.FONT_ASIAN)
 
         # Set language to zh-CN to prevent MS Gothic fallback (Japanese font)
         # Even for English interface, we want to prioritize Chinese glyphs over Japanese for CJK
-        lang = rPr.find(qn("w:lang"))
+        lang = rPr.find(qn('w:lang'))
         if lang is None:
-            lang = OxmlElement("w:lang")
+            lang = OxmlElement('w:lang')
             rPr.append(lang)
-        lang.set(qn("w:val"), "en-US")
-        lang.set(qn("w:eastAsia"), "zh-CN")
+        lang.set(qn('w:val'), 'en-US')
+        lang.set(qn('w:eastAsia'), 'zh-CN')
 
-        logger.info(
-            f"[Font Config] Latin: {self.valves.FONT_LATIN}, Asian: {self.valves.FONT_ASIAN}"
-        )
+        logger.info(f'[Font Config] Latin: {self.valves.FONT_LATIN}, Asian: {self.valves.FONT_ASIAN}')
 
         # Set paragraph format
         paragraph_format = style.paragraph_format
@@ -2296,8 +2222,8 @@ class Action:
 
         # Configure Title style (used for document title)
         # Standard format: 22pt (二号), bold, centered, 24pt space after
-        if "Title" in doc.styles:
-            title_style = doc.styles["Title"]
+        if 'Title' in doc.styles:
+            title_style = doc.styles['Title']
             title_font = title_style.font
             title_font.name = self.valves.FONT_LATIN
             title_font.size = Pt(22)  # 二号字体
@@ -2307,29 +2233,27 @@ class Action:
             # Set paragraph format: alignment based on configuration
             title_pf = title_style.paragraph_format
             alignment_map = {
-                "left": WD_ALIGN_PARAGRAPH.LEFT,
-                "center": WD_ALIGN_PARAGRAPH.CENTER,
-                "right": WD_ALIGN_PARAGRAPH.RIGHT,
+                'left': WD_ALIGN_PARAGRAPH.LEFT,
+                'center': WD_ALIGN_PARAGRAPH.CENTER,
+                'right': WD_ALIGN_PARAGRAPH.RIGHT,
             }
-            title_pf.alignment = alignment_map.get(
-                self.valves.TITLE_ALIGNMENT.lower(), WD_ALIGN_PARAGRAPH.CENTER
-            )
+            title_pf.alignment = alignment_map.get(self.valves.TITLE_ALIGNMENT.lower(), WD_ALIGN_PARAGRAPH.CENTER)
             title_pf.space_before = Pt(0)
             title_pf.space_after = Pt(24)
 
             t_rPr = title_style._element.get_or_add_rPr()
             t_rFonts = t_rPr.get_or_add_rFonts()
-            t_rFonts.set(qn("w:ascii"), self.valves.FONT_LATIN)
-            t_rFonts.set(qn("w:hAnsi"), self.valves.FONT_LATIN)
-            t_rFonts.set(qn("w:eastAsia"), self.valves.FONT_ASIAN)
+            t_rFonts.set(qn('w:ascii'), self.valves.FONT_LATIN)
+            t_rFonts.set(qn('w:hAnsi'), self.valves.FONT_LATIN)
+            t_rFonts.set(qn('w:eastAsia'), self.valves.FONT_ASIAN)
 
             # Set language to zh-CN
-            t_lang = t_rPr.find(qn("w:lang"))
+            t_lang = t_rPr.find(qn('w:lang'))
             if t_lang is None:
-                t_lang = OxmlElement("w:lang")
+                t_lang = OxmlElement('w:lang')
                 t_rPr.append(t_lang)
-            t_lang.set(qn("w:val"), "en-US")
-            t_lang.set(qn("w:eastAsia"), "zh-CN")
+            t_lang.set(qn('w:val'), 'en-US')
+            t_lang.set(qn('w:eastAsia'), 'zh-CN')
 
         # Standard heading sizes based on Chinese document standards:
         # Heading 1: 16pt (三号), bold, space before 24pt, space after 12pt
@@ -2337,20 +2261,20 @@ class Action:
         # Heading 3: 14pt (四号), bold, space before 12pt, space after 6pt
         # Heading 4-9: 12pt (小四), bold, gradually reduced spacing
         heading_formats = {
-            1: {"size": 16, "space_before": 24, "space_after": 12},
-            2: {"size": 15, "space_before": 18, "space_after": 6},
-            3: {"size": 14, "space_before": 12, "space_after": 6},
-            4: {"size": 12, "space_before": 12, "space_after": 6},
-            5: {"size": 12, "space_before": 6, "space_after": 6},
-            6: {"size": 11, "space_before": 6, "space_after": 3},
-            7: {"size": 11, "space_before": 6, "space_after": 3},
-            8: {"size": 10.5, "space_before": 6, "space_after": 3},
-            9: {"size": 10.5, "space_before": 6, "space_after": 3},
+            1: {'size': 16, 'space_before': 24, 'space_after': 12},
+            2: {'size': 15, 'space_before': 18, 'space_after': 6},
+            3: {'size': 14, 'space_before': 12, 'space_after': 6},
+            4: {'size': 12, 'space_before': 12, 'space_after': 6},
+            5: {'size': 12, 'space_before': 6, 'space_after': 6},
+            6: {'size': 11, 'space_before': 6, 'space_after': 3},
+            7: {'size': 11, 'space_before': 6, 'space_after': 3},
+            8: {'size': 10.5, 'space_before': 6, 'space_after': 3},
+            9: {'size': 10.5, 'space_before': 6, 'space_after': 3},
         }
 
         # Apply font settings to Heading 1-9
         for i in range(1, 10):
-            style_id = f"Heading {i}"
+            style_id = f'Heading {i}'
             if style_id in doc.styles:
                 heading_style = doc.styles[style_id]
                 heading_font = heading_style.font
@@ -2358,37 +2282,35 @@ class Action:
                 heading_font.color.rgb = RGBColor(0, 0, 0)
 
                 # Apply standard formatting
-                fmt = heading_formats.get(
-                    i, {"size": 11, "space_before": 6, "space_after": 3}
-                )
-                heading_font.size = Pt(fmt["size"])
+                fmt = heading_formats.get(i, {'size': 11, 'space_before': 6, 'space_after': 3})
+                heading_font.size = Pt(fmt['size'])
                 heading_font.bold = True
 
                 heading_pf = heading_style.paragraph_format
-                heading_pf.space_before = Pt(fmt["space_before"])
-                heading_pf.space_after = Pt(fmt["space_after"])
+                heading_pf.space_before = Pt(fmt['space_before'])
+                heading_pf.space_after = Pt(fmt['space_after'])
 
                 # Ensure rPr exists
                 h_rPr = heading_style._element.get_or_add_rPr()
                 h_rFonts = h_rPr.get_or_add_rFonts()
 
                 # Set fonts
-                h_rFonts.set(qn("w:ascii"), self.valves.FONT_LATIN)
-                h_rFonts.set(qn("w:hAnsi"), self.valves.FONT_LATIN)
-                h_rFonts.set(qn("w:eastAsia"), self.valves.FONT_ASIAN)
+                h_rFonts.set(qn('w:ascii'), self.valves.FONT_LATIN)
+                h_rFonts.set(qn('w:hAnsi'), self.valves.FONT_LATIN)
+                h_rFonts.set(qn('w:eastAsia'), self.valves.FONT_ASIAN)
 
                 # Set language to zh-CN
-                h_lang = h_rPr.find(qn("w:lang"))
+                h_lang = h_rPr.find(qn('w:lang'))
                 if h_lang is None:
-                    h_lang = OxmlElement("w:lang")
+                    h_lang = OxmlElement('w:lang')
                     h_rPr.append(h_lang)
-                h_lang.set(qn("w:val"), "en-US")
-                h_lang.set(qn("w:eastAsia"), "zh-CN")
+                h_lang.set(qn('w:val'), 'en-US')
+                h_lang.set(qn('w:eastAsia'), 'zh-CN')
 
     def _remove_emojis(self, text: str) -> str:
         """Remove emojis from text based on unicode ranges."""
         if not isinstance(text, str):
-            return ""
+            return ''
 
         def _is_emoji_codepoint(codepoint: int) -> bool:
             # Common emoji ranges + flag regional indicators.
@@ -2409,11 +2331,7 @@ class Action:
                 or 0xE0020 <= codepoint <= 0xE007F
             )
 
-        return "".join(
-            ch
-            for ch in text
-            if not (_is_emoji_codepoint(ord(ch)) or _is_emoji_modifier(ord(ch)))
-        )
+        return ''.join(ch for ch in text if not (_is_emoji_codepoint(ord(ch)) or _is_emoji_modifier(ord(ch))))
 
     def add_heading(self, doc: Document, text: str, level: int):
         """Add heading"""
@@ -2435,9 +2353,7 @@ class Action:
         Supports: bold, italic, inline code, links, strikethrough, auto-link URLs,
         and inline LaTeX math \\(...\\) when MATH_ENABLE is on.
         """
-        self._add_inline_segments(
-            paragraph, text or "", bold=False, italic=False, strike=False
-        )
+        self._add_inline_segments(paragraph, text or '', bold=False, italic=False, strike=False)
 
     def _add_text_run(self, paragraph, s: str, bold: bool, italic: bool, strike: bool):
         if not s:
@@ -2454,10 +2370,10 @@ class Action:
         # Word may not inherit w:eastAsia from style, causing Japanese font fallback for CJK
         rPr = run._element.get_or_add_rPr()
         rFonts = rPr.get_or_add_rFonts()
-        rFonts.set(qn("w:eastAsia"), self.valves.FONT_ASIAN)
+        rFonts.set(qn('w:eastAsia'), self.valves.FONT_ASIAN)
 
     def _add_inline_code(self, paragraph, s: str):
-        if s == "":
+        if s == '':
             return
 
         def _add_code_run(chunk: str):
@@ -2465,10 +2381,10 @@ class Action:
                 return
             run = paragraph.add_run(chunk)
             run.font.name = self.valves.FONT_CODE
-            run._element.rPr.rFonts.set(qn("w:eastAsia"), self.valves.FONT_CODE)
+            run._element.rPr.rFonts.set(qn('w:eastAsia'), self.valves.FONT_CODE)
             run.font.size = Pt(10)
-            shading = OxmlElement("w:shd")
-            shading.set(qn("w:fill"), "E8E8E8")
+            shading = OxmlElement('w:shd')
+            shading.set(qn('w:fill'), 'E8E8E8')
             run._element.rPr.append(shading)
 
         i = 0
@@ -2479,15 +2395,13 @@ class Action:
 
             raw = m.group(0)
             trimmed = raw
-            while trimmed and trimmed[-1] in ".,;:!?)]}":
+            while trimmed and trimmed[-1] in '.,;:!?)]}':
                 trimmed = trimmed[:-1]
             suffix = raw[len(trimmed) :]
 
             normalized = self._normalize_url(trimmed)
             if normalized:
-                self._add_hyperlink_code(
-                    paragraph, display_text=trimmed, url=normalized
-                )
+                self._add_hyperlink_code(paragraph, display_text=trimmed, url=normalized)
             else:
                 _add_code_run(raw)
 
@@ -2505,96 +2419,94 @@ class Action:
             self._add_inline_code(paragraph, display_text)
             return
 
-        part = getattr(paragraph, "part", None)
-        if part is None or not hasattr(part, "relate_to"):
+        part = getattr(paragraph, 'part', None)
+        if part is None or not hasattr(part, 'relate_to'):
             self._add_inline_code(paragraph, display_text)
             return
 
         r_id = part.relate_to(u, RT.HYPERLINK, is_external=True)
 
-        hyperlink = OxmlElement("w:hyperlink")
-        hyperlink.set(qn("r:id"), r_id)
+        hyperlink = OxmlElement('w:hyperlink')
+        hyperlink.set(qn('r:id'), r_id)
 
-        new_run = OxmlElement("w:r")
-        rPr = OxmlElement("w:rPr")
+        new_run = OxmlElement('w:r')
+        rPr = OxmlElement('w:rPr')
 
-        rFonts = OxmlElement("w:rFonts")
-        rFonts.set(qn("w:ascii"), self.valves.FONT_CODE)
-        rFonts.set(qn("w:hAnsi"), self.valves.FONT_CODE)
-        rFonts.set(qn("w:eastAsia"), self.valves.FONT_CODE)
+        rFonts = OxmlElement('w:rFonts')
+        rFonts.set(qn('w:ascii'), self.valves.FONT_CODE)
+        rFonts.set(qn('w:hAnsi'), self.valves.FONT_CODE)
+        rFonts.set(qn('w:eastAsia'), self.valves.FONT_CODE)
         rPr.append(rFonts)
 
-        sz = OxmlElement("w:sz")
-        sz.set(qn("w:val"), "20")  # 10pt
+        sz = OxmlElement('w:sz')
+        sz.set(qn('w:val'), '20')  # 10pt
         rPr.append(sz)
-        sz_cs = OxmlElement("w:szCs")
-        sz_cs.set(qn("w:val"), "20")
+        sz_cs = OxmlElement('w:szCs')
+        sz_cs.set(qn('w:val'), '20')
         rPr.append(sz_cs)
 
-        shading = OxmlElement("w:shd")
-        shading.set(qn("w:fill"), "E8E8E8")
+        shading = OxmlElement('w:shd')
+        shading.set(qn('w:fill'), 'E8E8E8')
         rPr.append(shading)
 
         new_run.append(rPr)
 
-        t = OxmlElement("w:t")
+        t = OxmlElement('w:t')
         t.text = display_text
         new_run.append(t)
 
         hyperlink.append(new_run)
         cast(Any, paragraph)._p.append(hyperlink)
 
-    def _add_inline_segments(
-        self, paragraph, text: str, bold: bool, italic: bool, strike: bool
-    ):
+    def _add_inline_segments(self, paragraph, text: str, bold: bool, italic: bool, strike: bool):
         i = 0
         n = len(text)
 
         def next_special(start: int) -> int:
             candidates = []
-            for ch in ("`", "!", "[", "*", "_", "~", "$", "\\"):
+            for ch in ('`', '!', '[', '*', '_', '~', '$', '\\'):
                 idx = text.find(ch, start)
                 if idx != -1:
                     candidates.append(idx)
-            idx = text.find(r"\(", start)
+            idx = text.find(r'\(', start)
             if idx != -1:
                 candidates.append(idx)
-            idx = text.find("http://", start)
+            idx = text.find('http://', start)
             if idx != -1:
                 candidates.append(idx)
-            idx = text.find("https://", start)
+            idx = text.find('https://', start)
             if idx != -1:
                 candidates.append(idx)
-            idx = text.find("www.", start)
+            idx = text.find('www.', start)
             if idx != -1:
                 candidates.append(idx)
             return min(candidates) if candidates else n
 
         while i < n:
             # Markdown image: ![alt](url)
-            if text.startswith("![", i):
-                close = text.find("]", i + 2)
-                if close != -1 and close + 1 < n and text[close + 1] == "(":
-                    close_paren = text.find(")", close + 2)
+            if text.startswith('![', i):
+                close = text.find(']', i + 2)
+                if close != -1 and close + 1 < n and text[close + 1] == '(':
+                    close_paren = text.find(')', close + 2)
                     if close_paren != -1:
                         alt = text[i + 2 : close]
                         url = text[close + 2 : close_paren].strip()
                         # Allow angle-bracket wrapped URLs: ![](</api/...>)
-                        if url.startswith("<") and url.endswith(">") and len(url) >= 2:
+                        if url.startswith('<') and url.endswith('>') and len(url) >= 2:
                             url = url[1:-1].strip()
                         self._embed_markdown_image(paragraph, alt=alt, url=url)
                         i = close_paren + 1
                         continue
 
-            if text[i] == "`":
-                j = text.find("`", i + 1)
+            if text[i] == '`':
+                j = text.find('`', i + 1)
                 if j != -1:
                     self._add_inline_code(paragraph, text[i + 1 : j])
                     i = j + 1
                     continue
 
-            if text.startswith(r"\(", i):
-                j = text.find(r"\)", i + 2)
+            if text.startswith(r'\(', i):
+                j = text.find(r'\)', i + 2)
                 if j != -1:
                     self._add_inline_equation(
                         paragraph,
@@ -2607,64 +2519,54 @@ class Action:
                     continue
 
             # Handle backslash escapes
-            if text[i] == "\\":
+            if text[i] == '\\':
                 if i + 1 < n:
                     ch = text[i + 1]
                     # Standard Markdown escapes + $ for math
-                    if ch in "\\`*_{}[]()#+-.!|$":
+                    if ch in '\\`*_{}[]()#+-.!|$':
                         self._add_text_run(paragraph, ch, bold, italic, strike)
                         i += 2
                         continue
                 # Keep other backslashes literal
-                self._add_text_run(paragraph, "\\", bold, italic, strike)
+                self._add_text_run(paragraph, '\\', bold, italic, strike)
                 i += 1
                 continue
 
             # Handle long run of underscores (fill-in-the-blank)
-            if text[i] == "_":
+            if text[i] == '_':
                 run_len = 0
-                while i + run_len < n and text[i + run_len] == "_":
+                while i + run_len < n and text[i + run_len] == '_':
                     run_len += 1
                 if run_len >= 4:
-                    self._add_text_run(
-                        paragraph, text[i : i + run_len], bold, italic, strike
-                    )
+                    self._add_text_run(paragraph, text[i : i + run_len], bold, italic, strike)
                     i += run_len
                     continue
 
             # Handle long run of asterisks (separator/mask)
-            if text[i] == "*":
+            if text[i] == '*':
                 run_len = 0
-                while i + run_len < n and text[i + run_len] == "*":
+                while i + run_len < n and text[i + run_len] == '*':
                     run_len += 1
                 if run_len >= 4:
-                    self._add_text_run(
-                        paragraph, text[i : i + run_len], bold, italic, strike
-                    )
+                    self._add_text_run(paragraph, text[i : i + run_len], bold, italic, strike)
                     i += run_len
                     continue
 
             # Handle long run of tildes (separator)
-            if text[i] == "~":
+            if text[i] == '~':
                 run_len = 0
-                while i + run_len < n and text[i + run_len] == "~":
+                while i + run_len < n and text[i + run_len] == '~':
                     run_len += 1
                 if run_len >= 4:
-                    self._add_text_run(
-                        paragraph, text[i : i + run_len], bold, italic, strike
-                    )
+                    self._add_text_run(paragraph, text[i : i + run_len], bold, italic, strike)
                     i += run_len
                     continue
 
             # Inline $...$ math (conservative parsing)
-            if (
-                text[i] == "$"
-                and self.valves.MATH_ENABLE
-                and self.valves.MATH_INLINE_DOLLAR_ENABLE
-            ):
+            if text[i] == '$' and self.valves.MATH_ENABLE and self.valves.MATH_INLINE_DOLLAR_ENABLE:
                 # Avoid treating $$ as inline math here (block math uses $$ on its own line).
-                if text.startswith("$$", i):
-                    self._add_text_run(paragraph, "$", bold, italic, strike)
+                if text.startswith('$$', i):
+                    self._add_text_run(paragraph, '$', bold, italic, strike)
                     i += 1
                     continue
 
@@ -2672,57 +2574,48 @@ class Action:
                 # - Do not allow whitespace right after opening or right before closing
                 # - Avoid cases like "USD$5" where opening is attached to an alnum
                 if i + 1 >= n or text[i + 1].isspace():
-                    self._add_text_run(paragraph, "$", bold, italic, strike)
+                    self._add_text_run(paragraph, '$', bold, italic, strike)
                     i += 1
                     continue
                 if i > 0 and text[i - 1].isalnum():
-                    self._add_text_run(paragraph, "$", bold, italic, strike)
+                    self._add_text_run(paragraph, '$', bold, italic, strike)
                     i += 1
                     continue
 
                 j = i + 1
                 while True:
-                    j = text.find("$", j)
+                    j = text.find('$', j)
                     if j == -1:
                         break
                     # Skip escaped dollars inside: "\$"
-                    if j > 0 and text[j - 1] == "\\":
+                    if j > 0 and text[j - 1] == '\\':
                         j += 1
                         continue
                     break
 
                 if j != -1:
                     inner = text[i + 1 : j]
-                    if (
-                        inner
-                        and "\n" not in inner
-                        and not inner[0].isspace()
-                        and not inner[-1].isspace()
-                    ):
+                    if inner and '\n' not in inner and not inner[0].isspace() and not inner[-1].isspace():
                         # Treat "$5" as currency more often than math.
-                        if _CURRENCY_NUMBER_RE.match(inner) and (
-                            i == 0 or text[i - 1].isspace()
-                        ):
-                            self._add_text_run(paragraph, "$", bold, italic, strike)
+                        if _CURRENCY_NUMBER_RE.match(inner) and (i == 0 or text[i - 1].isspace()):
+                            self._add_text_run(paragraph, '$', bold, italic, strike)
                             i += 1
                             continue
                         # Disallow digit immediately following the closing $ (common in prices like "$5.00" already handled above).
                         if j + 1 < n and text[j + 1].isdigit():
-                            self._add_text_run(paragraph, "$", bold, italic, strike)
+                            self._add_text_run(paragraph, '$', bold, italic, strike)
                             i += 1
                             continue
-                        self._add_inline_equation(
-                            paragraph, inner, bold=bold, italic=italic, strike=strike
-                        )
+                        self._add_inline_equation(paragraph, inner, bold=bold, italic=italic, strike=strike)
                         i = j + 1
                         continue
 
-                self._add_text_run(paragraph, "$", bold, italic, strike)
+                self._add_text_run(paragraph, '$', bold, italic, strike)
                 i += 1
                 continue
 
-            if text.startswith("~~", i):
-                j = text.find("~~", i + 2)
+            if text.startswith('~~', i):
+                j = text.find('~~', i + 2)
                 if j != -1:
                     self._add_inline_segments(
                         paragraph,
@@ -2734,8 +2627,8 @@ class Action:
                     i = j + 2
                     continue
 
-            if text.startswith("**", i):
-                j = text.find("**", i + 2)
+            if text.startswith('**', i):
+                j = text.find('**', i + 2)
                 if j != -1:
                     self._add_inline_segments(
                         paragraph,
@@ -2747,8 +2640,8 @@ class Action:
                     i = j + 2
                     continue
 
-            if text.startswith("__", i):
-                j = text.find("__", i + 2)
+            if text.startswith('__', i):
+                j = text.find('__', i + 2)
                 if j != -1:
                     self._add_inline_segments(
                         paragraph,
@@ -2760,8 +2653,8 @@ class Action:
                     i = j + 2
                     continue
 
-            if text[i] == "*" and (i + 1 >= n or text[i + 1] != "*"):
-                j = text.find("*", i + 1)
+            if text[i] == '*' and (i + 1 >= n or text[i + 1] != '*'):
+                j = text.find('*', i + 1)
                 if j != -1:
                     self._add_inline_segments(
                         paragraph,
@@ -2773,8 +2666,8 @@ class Action:
                     i = j + 1
                     continue
 
-            if text[i] == "_" and (i + 1 >= n or text[i + 1] != "_"):
-                j = text.find("_", i + 1)
+            if text[i] == '_' and (i + 1 >= n or text[i + 1] != '_'):
+                j = text.find('_', i + 1)
                 if j != -1:
                     self._add_inline_segments(
                         paragraph,
@@ -2786,10 +2679,10 @@ class Action:
                     i = j + 1
                     continue
 
-            if text[i] == "[":
-                close = text.find("]", i + 1)
-                if close != -1 and close + 1 < n and text[close + 1] == "(":
-                    close_paren = text.find(")", close + 2)
+            if text[i] == '[':
+                close = text.find(']', i + 1)
+                if close != -1 and close + 1 < n and text[close + 1] == '(':
+                    close_paren = text.find(')', close + 2)
                     if close_paren != -1:
                         label = text[i + 1 : close]
                         url = text[close + 2 : close_paren]
@@ -2803,7 +2696,7 @@ class Action:
                         idx = int(inner)
                         anchor = self._citation_anchor_by_index.get(idx)
                         if anchor:
-                            self._add_internal_hyperlink(paragraph, f"[{idx}]", anchor)
+                            self._add_internal_hyperlink(paragraph, f'[{idx}]', anchor)
                             i = close + 1
                             continue
 
@@ -2811,16 +2704,14 @@ class Action:
             if m:
                 raw = m.group(0)
                 trimmed = raw
-                while trimmed and trimmed[-1] in ".,;:!?)]}":
+                while trimmed and trimmed[-1] in '.,;:!?)]}':
                     trimmed = trimmed[:-1]
                 suffix = raw[len(trimmed) :]
 
                 normalized = self._normalize_url(trimmed)
                 if normalized:
                     # Display the original (trimmed) text; use normalized URL as the target.
-                    self._add_hyperlink(
-                        paragraph, trimmed, normalized, display_text=trimmed
-                    )
+                    self._add_hyperlink(paragraph, trimmed, normalized, display_text=trimmed)
                 else:
                     self._add_text_run(paragraph, raw, bold, italic, strike)
                     i += len(raw)
@@ -2841,29 +2732,27 @@ class Action:
                 i = j
 
     def _normalize_url(self, url: str) -> str:
-        u = (url or "").strip()
-        if u.lower().startswith("www."):
-            u = "https://" + u
+        u = (url or '').strip()
+        if u.lower().startswith('www.'):
+            u = 'https://' + u
 
         # Trim common trailing punctuation that often follows URLs in prose.
-        while u and u[-1] in ".,;:!?)]}":
+        while u and u[-1] in '.,;:!?)]}':
             u = u[:-1]
         return u
 
-    def _add_hyperlink(
-        self, paragraph, text: str, url: str, display_text: Optional[str] = None
-    ):
+    def _add_hyperlink(self, paragraph, text: str, url: str, display_text: Optional[str] = None):
         u = self._normalize_url(url)
         if not u:
             run = paragraph.add_run(display_text or text)
             # Set East Asian font to prevent MS Gothic fallback
             rPr = run._element.get_or_add_rPr()
             rFonts = rPr.get_or_add_rFonts()
-            rFonts.set(qn("w:eastAsia"), self.valves.FONT_ASIAN)
+            rFonts.set(qn('w:eastAsia'), self.valves.FONT_ASIAN)
             return
 
-        part = getattr(paragraph, "part", None)
-        if part is None or not hasattr(part, "relate_to"):
+        part = getattr(paragraph, 'part', None)
+        if part is None or not hasattr(part, 'relate_to'):
             # Fallback if relationship API isn't available.
             run = paragraph.add_run(display_text or text)
             run.font.color.rgb = RGBColor(0, 0, 255)
@@ -2871,36 +2760,36 @@ class Action:
             # Set East Asian font to prevent MS Gothic fallback
             rPr = run._element.get_or_add_rPr()
             rFonts = rPr.get_or_add_rFonts()
-            rFonts.set(qn("w:eastAsia"), self.valves.FONT_ASIAN)
+            rFonts.set(qn('w:eastAsia'), self.valves.FONT_ASIAN)
             return
 
         r_id = part.relate_to(u, RT.HYPERLINK, is_external=True)
 
-        hyperlink = OxmlElement("w:hyperlink")
-        hyperlink.set(qn("r:id"), r_id)
+        hyperlink = OxmlElement('w:hyperlink')
+        hyperlink.set(qn('r:id'), r_id)
 
-        new_run = OxmlElement("w:r")
-        rPr = OxmlElement("w:rPr")
-        rStyle = OxmlElement("w:rStyle")
-        rStyle.set(qn("w:val"), "Hyperlink")
+        new_run = OxmlElement('w:r')
+        rPr = OxmlElement('w:rPr')
+        rStyle = OxmlElement('w:rStyle')
+        rStyle.set(qn('w:val'), 'Hyperlink')
         rPr.append(rStyle)
 
         # Set East Asian font to prevent MS Gothic fallback
-        rFonts = OxmlElement("w:rFonts")
-        rFonts.set(qn("w:eastAsia"), self.valves.FONT_ASIAN)
+        rFonts = OxmlElement('w:rFonts')
+        rFonts.set(qn('w:eastAsia'), self.valves.FONT_ASIAN)
         rPr.append(rFonts)
 
-        color = OxmlElement("w:color")
-        color.set(qn("w:val"), "0000FF")
+        color = OxmlElement('w:color')
+        color.set(qn('w:val'), '0000FF')
         rPr.append(color)
 
-        u_el = OxmlElement("w:u")
-        u_el.set(qn("w:val"), "single")
+        u_el = OxmlElement('w:u')
+        u_el.set(qn('w:val'), 'single')
         rPr.append(u_el)
 
         new_run.append(rPr)
 
-        t = OxmlElement("w:t")
+        t = OxmlElement('w:t')
         t.text = display_text or text
         new_run.append(t)
 
@@ -2915,14 +2804,12 @@ class Action:
         italic: bool = False,
         strike: bool = False,
     ):
-        latex = (latex or "").strip()
+        latex = (latex or '').strip()
         if not latex:
             return
 
         if not self.valves.MATH_ENABLE or not LATEX_MATH_AVAILABLE:
-            self._add_text_run(
-                paragraph, f"\\({latex}\\)", bold=bold, italic=italic, strike=strike
-            )
+            self._add_text_run(paragraph, f'\\({latex}\\)', bold=bold, italic=italic, strike=strike)
             return
 
         try:
@@ -2935,23 +2822,21 @@ class Action:
             run.font.strike = strike
             cast(Any, run)._r.append(o_math)
         except Exception as exc:
-            logger.warning(f"Inline math conversion failed; keeping literal: {exc}")
-            self._add_text_run(
-                paragraph, f"\\({latex}\\)", bold=bold, italic=italic, strike=strike
-            )
+            logger.warning(f'Inline math conversion failed; keeping literal: {exc}')
+            self._add_text_run(paragraph, f'\\({latex}\\)', bold=bold, italic=italic, strike=strike)
 
     def _omml_oMath_element(self, omml: str):
         # Ensure the OMML element declares the math namespace so parse_xml works.
-        m_ns = "http://schemas.openxmlformats.org/officeDocument/2006/math"
-        s = (omml or "").strip()
-        if s.startswith("<m:oMath>") and s.endswith("</m:oMath>"):
-            inner = s[len("<m:oMath>") : -len("</m:oMath>")]
+        m_ns = 'http://schemas.openxmlformats.org/officeDocument/2006/math'
+        s = (omml or '').strip()
+        if s.startswith('<m:oMath>') and s.endswith('</m:oMath>'):
+            inner = s[len('<m:oMath>') : -len('</m:oMath>')]
             s = f'<m:oMath xmlns:m="{m_ns}">{inner}</m:oMath>'
-        elif s.startswith("<m:oMath") and "xmlns:m=" not in s.split(">", 1)[0]:
-            s = s.replace("<m:oMath", f'<m:oMath xmlns:m="{m_ns}"', 1)
+        elif s.startswith('<m:oMath') and 'xmlns:m=' not in s.split('>', 1)[0]:
+            s = s.replace('<m:oMath', f'<m:oMath xmlns:m="{m_ns}"', 1)
         return parse_xml(s)
 
-    def add_code_block(self, doc: Document, code: str, language: str = ""):
+    def add_code_block(self, doc: Document, code: str, language: str = ''):
         """Add code block with syntax highlighting"""
         # Token color mapping (based on common IDE themes)
         TOKEN_COLORS = {
@@ -3003,8 +2888,8 @@ class Action:
         paragraph.paragraph_format.space_after = Pt(6)
 
         # Add light gray background
-        shading = OxmlElement("w:shd")
-        shading.set(qn("w:fill"), "F7F7F7")
+        shading = OxmlElement('w:shd')
+        shading.set(qn('w:fill'), 'F7F7F7')
         paragraph._element.pPr.append(shading)
 
         # Try to use Pygments for syntax highlighting
@@ -3021,7 +2906,7 @@ class Action:
                     continue
                 run = paragraph.add_run(token_value)
                 run.font.name = self.valves.FONT_CODE
-                run._element.rPr.rFonts.set(qn("w:eastAsia"), self.valves.FONT_CODE)
+                run._element.rPr.rFonts.set(qn('w:eastAsia'), self.valves.FONT_CODE)
                 run.font.size = Pt(10)
 
                 # Apply color
@@ -3036,7 +2921,7 @@ class Action:
             # No syntax highlighting, plain text display
             run = paragraph.add_run(code)
             run.font.name = self.valves.FONT_CODE
-            run._element.rPr.rFonts.set(qn("w:eastAsia"), self.valves.FONT_CODE)
+            run._element.rPr.rFonts.set(qn('w:eastAsia'), self.valves.FONT_CODE)
             run.font.size = Pt(10)
 
     def add_table(self, doc: Document, table_lines: List[str]):
@@ -3045,18 +2930,18 @@ class Action:
             return
 
         def _validate_hex(c: str, default: str) -> str:
-            c = c.strip().lstrip("#")
-            if re.fullmatch(r"[0-9A-Fa-f]{6}", c):
+            c = c.strip().lstrip('#')
+            if re.fullmatch(r'[0-9A-Fa-f]{6}', c):
                 return c
             return default
 
-        header_fill = _validate_hex(self.valves.TABLE_HEADER_COLOR, "F2F2F2")
-        zebra_fill = _validate_hex(self.valves.TABLE_ZEBRA_COLOR, "FBFBFB")
+        header_fill = _validate_hex(self.valves.TABLE_HEADER_COLOR, 'F2F2F2')
+        zebra_fill = _validate_hex(self.valves.TABLE_ZEBRA_COLOR, 'FBFBFB')
 
         def _split_row(line: str) -> List[str]:
             # Keep empty cells, trim surrounding pipes.
-            raw = line.strip().strip("|")
-            return [c.strip() for c in raw.split("|")]
+            raw = line.strip().strip('|')
+            return [c.strip() for c in raw.split('|')]
 
         def _is_separator_row(cells: List[str]) -> bool:
             # Markdown separator: --- / :--- / ---: / :---:
@@ -3065,25 +2950,25 @@ class Action:
             ok = 0
             for c in cells:
                 c = c.strip()
-                if re.fullmatch(r":?-{3,}:?", c):
+                if re.fullmatch(r':?-{3,}:?', c):
                     ok += 1
             return ok == len(cells)
 
         def _col_align(cell: str) -> WD_ALIGN_PARAGRAPH:
-            s = (cell or "").strip()
-            if s.startswith(":") and s.endswith(":"):
+            s = (cell or '').strip()
+            if s.startswith(':') and s.endswith(':'):
                 return WD_ALIGN_PARAGRAPH.CENTER
-            if s.endswith(":"):
+            if s.endswith(':'):
                 return WD_ALIGN_PARAGRAPH.RIGHT
             return WD_ALIGN_PARAGRAPH.LEFT
 
         def _set_cell_shading(cell, fill: str):
             tc_pr = cell._element.get_or_add_tcPr()
-            shd = OxmlElement("w:shd")
-            shd.set(qn("w:fill"), fill)
+            shd = OxmlElement('w:shd')
+            shd.set(qn('w:fill'), fill)
             tc_pr.append(shd)
 
-        raw_rows = [_split_row(l) for l in table_lines if l.strip().startswith("|")]
+        raw_rows = [_split_row(l) for l in table_lines if l.strip().startswith('|')]
         if not raw_rows:
             return
 
@@ -3092,15 +2977,13 @@ class Action:
         body = raw_rows[sep_idx + 1 :] if sep_idx >= 0 else raw_rows[1:]
 
         num_cols = max(len(header), *(len(r) for r in body)) if body else len(header)
-        header = header + [""] * (num_cols - len(header))
-        body = [r + [""] * (num_cols - len(r)) for r in body]
+        header = header + [''] * (num_cols - len(header))
+        body = [r + [''] * (num_cols - len(r)) for r in body]
 
-        aligns = [
-            _col_align(c) for c in (raw_rows[1] if sep_idx == 1 else [""] * num_cols)
-        ]
+        aligns = [_col_align(c) for c in (raw_rows[1] if sep_idx == 1 else [''] * num_cols)]
 
         table = doc.add_table(rows=1 + len(body), cols=num_cols)
-        table.style = "Table Grid"
+        table.style = 'Table Grid'
         table.alignment = WD_TABLE_ALIGNMENT.LEFT
         cast(Any, table).autofit = False
 
@@ -3112,9 +2995,9 @@ class Action:
         min_col = max(int(Inches(0.55)), available_width // max(1, num_cols * 3))
 
         def _plain_len(s: str) -> int:
-            t = re.sub(r"`([^`]+)`", r"\1", s or "")
-            t = re.sub(r"\[([^\]]+)\]\(([^)]+)\)", r"\1", t)
-            t = re.sub(r"\s+", " ", t).strip()
+            t = re.sub(r'`([^`]+)`', r'\1', s or '')
+            t = re.sub(r'\[([^\]]+)\]\(([^)]+)\)', r'\1', t)
+            t = re.sub(r'\s+', ' ', t).strip()
             return len(t)
 
         weights: List[int] = []
@@ -3153,12 +3036,10 @@ class Action:
             pf.line_spacing_rule = WD_LINE_SPACING.SINGLE
 
         def _fill_cell(cell, text: str, align: WD_ALIGN_PARAGRAPH, bold: bool = False):
-            cell.text = ""
-            parts = [
-                p for p in re.split(r"(?:<br\s*/?>|\n)", text or "") if p is not None
-            ]
+            cell.text = ''
+            parts = [p for p in re.split(r'(?:<br\s*/?>|\n)', text or '') if p is not None]
             if not parts:
-                parts = [""]
+                parts = ['']
             for pi, part in enumerate(parts):
                 para = cell.paragraphs[0] if pi == 0 else cell.add_paragraph()
                 _format_cell_paragraph(para, align)
@@ -3194,42 +3075,38 @@ class Action:
                     aligns[ci] if ci < len(aligns) else WD_ALIGN_PARAGRAPH.LEFT,
                 )
 
-    def _set_table_cell_margins(
-        self, table, top: int, bottom: int, left: int, right: int
-    ):
+    def _set_table_cell_margins(self, table, top: int, bottom: int, left: int, right: int):
         tbl_pr = cast(Any, table)._tbl.tblPr
-        tbl_cell_mar = OxmlElement("w:tblCellMar")
+        tbl_cell_mar = OxmlElement('w:tblCellMar')
         for tag, val in (
-            ("top", top),
-            ("bottom", bottom),
-            ("left", left),
-            ("right", right),
+            ('top', top),
+            ('bottom', bottom),
+            ('left', left),
+            ('right', right),
         ):
-            el = OxmlElement(f"w:{tag}")
-            el.set(qn("w:w"), str(int(val)))
-            el.set(qn("w:type"), "dxa")
+            el = OxmlElement(f'w:{tag}')
+            el.set(qn('w:w'), str(int(val)))
+            el.set(qn('w:type'), 'dxa')
             tbl_cell_mar.append(el)
         tbl_pr.append(tbl_cell_mar)
 
     def _set_table_header_row_repeat(self, row):
         tr_pr = row._tr.get_or_add_trPr()
-        tbl_header = OxmlElement("w:tblHeader")
-        tbl_header.set(qn("w:val"), "true")
+        tbl_header = OxmlElement('w:tblHeader')
+        tbl_header.set(qn('w:val'), 'true')
         tr_pr.append(tbl_header)
 
-    def add_list_to_doc(
-        self, doc: Document, items: List[Tuple[int, str]], list_type: str
-    ):
+    def add_list_to_doc(self, doc: Document, items: List[Tuple[int, str]], list_type: str):
         """Add list"""
         for indent, text in items:
             paragraph = doc.add_paragraph()
 
-            if list_type == "unordered":
+            if list_type == 'unordered':
                 # Unordered list with bullets
-                paragraph.style = "List Bullet"
+                paragraph.style = 'List Bullet'
             else:
                 # Ordered list with numbers
-                paragraph.style = "List Number"
+                paragraph.style = 'List Number'
 
             # Set indent
             paragraph.paragraph_format.left_indent = Cm(0.5 * (indent + 1))
@@ -3245,18 +3122,18 @@ class Action:
 
         # Add bottom border as horizontal rule
         pPr = paragraph._element.get_or_add_pPr()
-        pBdr = OxmlElement("w:pBdr")
-        bottom = OxmlElement("w:bottom")
-        bottom.set(qn("w:val"), "single")
-        bottom.set(qn("w:sz"), "6")
-        bottom.set(qn("w:space"), "1")
-        bottom.set(qn("w:color"), "auto")
+        pBdr = OxmlElement('w:pBdr')
+        bottom = OxmlElement('w:bottom')
+        bottom.set(qn('w:val'), 'single')
+        bottom.set(qn('w:sz'), '6')
+        bottom.set(qn('w:space'), '1')
+        bottom.set(qn('w:color'), 'auto')
         pBdr.append(bottom)
         pPr.append(pBdr)
 
     def add_blockquote(self, doc: Document, text: str):
         """Add blockquote with left border and gray background"""
-        for line in text.split("\n"):
+        for line in text.split('\n'):
             paragraph = doc.add_paragraph()
             paragraph.paragraph_format.left_indent = Cm(1.0)
             paragraph.paragraph_format.space_before = Pt(3)
@@ -3264,18 +3141,18 @@ class Action:
 
             # Add left border
             pPr = paragraph._element.get_or_add_pPr()
-            pBdr = OxmlElement("w:pBdr")
-            left = OxmlElement("w:left")
-            left.set(qn("w:val"), "single")
-            left.set(qn("w:sz"), "24")  # Border thickness
-            left.set(qn("w:space"), "4")  # Space between border and text
-            left.set(qn("w:color"), "CCCCCC")  # Gray border
+            pBdr = OxmlElement('w:pBdr')
+            left = OxmlElement('w:left')
+            left.set(qn('w:val'), 'single')
+            left.set(qn('w:sz'), '24')  # Border thickness
+            left.set(qn('w:space'), '4')  # Space between border and text
+            left.set(qn('w:color'), 'CCCCCC')  # Gray border
             pBdr.append(left)
             pPr.append(pBdr)
 
             # Add light gray background
-            shading = OxmlElement("w:shd")
-            shading.set(qn("w:fill"), "F9F9F9")
+            shading = OxmlElement('w:shd')
+            shading.set(qn('w:fill'), 'F9F9F9')
             pPr.append(shading)
 
             # Add formatted text

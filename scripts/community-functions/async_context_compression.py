@@ -303,22 +303,18 @@ def _discover_owui_engine(db_module: Any) -> Optional[Engine]:
     if db_module is None:
         return None
 
-    db_context = getattr(db_module, "get_db_context", None) or getattr(
-        db_module, "get_db", None
-    )
+    db_context = getattr(db_module, 'get_db_context', None) or getattr(db_module, 'get_db', None)
     if callable(db_context):
         try:
             with db_context() as session:
                 try:
                     return session.get_bind()
                 except AttributeError:
-                    return getattr(session, "bind", None) or getattr(
-                        session, "engine", None
-                    )
+                    return getattr(session, 'bind', None) or getattr(session, 'engine', None)
         except Exception as exc:
-            logger.error(f"[DB Discover] get_db_context failed: {exc}")
+            logger.error(f'[DB Discover] get_db_context failed: {exc}')
 
-    for attr in ("engine", "ENGINE", "bind", "BIND"):
+    for attr in ('engine', 'ENGINE', 'bind', 'BIND'):
         candidate = getattr(db_module, attr, None)
         if candidate is not None:
             return candidate
@@ -332,39 +328,37 @@ def _discover_owui_schema(db_module: Any) -> Optional[str]:
         return None
 
     try:
-        base = getattr(db_module, "Base", None)
-        metadata = getattr(base, "metadata", None) if base is not None else None
-        candidate = getattr(metadata, "schema", None) if metadata is not None else None
+        base = getattr(db_module, 'Base', None)
+        metadata = getattr(base, 'metadata', None) if base is not None else None
+        candidate = getattr(metadata, 'schema', None) if metadata is not None else None
         if isinstance(candidate, str) and candidate.strip():
             return candidate.strip()
     except Exception as exc:
-        logger.error(f"[DB Discover] Base metadata schema lookup failed: {exc}")
+        logger.error(f'[DB Discover] Base metadata schema lookup failed: {exc}')
 
     try:
-        metadata_obj = getattr(db_module, "metadata_obj", None)
-        candidate = (
-            getattr(metadata_obj, "schema", None) if metadata_obj is not None else None
-        )
+        metadata_obj = getattr(db_module, 'metadata_obj', None)
+        candidate = getattr(metadata_obj, 'schema', None) if metadata_obj is not None else None
         if isinstance(candidate, str) and candidate.strip():
             return candidate.strip()
     except Exception as exc:
-        logger.error(f"[DB Discover] metadata_obj schema lookup failed: {exc}")
+        logger.error(f'[DB Discover] metadata_obj schema lookup failed: {exc}')
 
     try:
         from open_webui import env as owui_env
 
-        candidate = getattr(owui_env, "DATABASE_SCHEMA", None)
+        candidate = getattr(owui_env, 'DATABASE_SCHEMA', None)
         if isinstance(candidate, str) and candidate.strip():
             return candidate.strip()
     except Exception as exc:
-        logger.error(f"[DB Discover] env schema lookup failed: {exc}")
+        logger.error(f'[DB Discover] env schema lookup failed: {exc}')
 
     return None
 
 
 owui_engine = _discover_owui_engine(owui_db)
 owui_schema = _discover_owui_schema(owui_db)
-owui_Base = getattr(owui_db, "Base", None) if owui_db is not None else None
+owui_Base = getattr(owui_db, 'Base', None) if owui_db is not None else None
 if owui_Base is None:
     owui_Base = declarative_base()
 
@@ -372,12 +366,8 @@ if owui_Base is None:
 class ChatSummary(owui_Base):
     """Chat Summary Storage Table"""
 
-    __tablename__ = "chat_summary"
-    __table_args__ = (
-        {"extend_existing": True, "schema": owui_schema}
-        if owui_schema
-        else {"extend_existing": True}
-    )
+    __tablename__ = 'chat_summary'
+    __table_args__ = {'extend_existing': True, 'schema': owui_schema} if owui_schema else {'extend_existing': True}
 
     id = Column(Integer, primary_key=True, autoincrement=True)
     chat_id = Column(String(255), unique=True, nullable=False, index=True)
@@ -395,9 +385,9 @@ class ChatSummary(owui_Base):
 TIKTOKEN_ENCODING = None
 if tiktoken:
     try:
-        TIKTOKEN_ENCODING = tiktoken.get_encoding("o200k_base")
+        TIKTOKEN_ENCODING = tiktoken.get_encoding('o200k_base')
     except Exception as e:
-        logger.error(f"[Init] Failed to load tiktoken encoding: {e}")
+        logger.error(f'[Init] Failed to load tiktoken encoding: {e}')
 
 
 class Filter:
@@ -405,9 +395,7 @@ class Filter:
         self.valves = self.Valves()
         self._owui_db = owui_db
         self._db_engine = owui_engine
-        self._fallback_session_factory = (
-            sessionmaker(bind=self._db_engine) if self._db_engine else None
-        )
+        self._fallback_session_factory = sessionmaker(bind=self._db_engine) if self._db_engine else None
         self._model_thresholds_cache: Optional[Dict[str, Any]] = None
         self._init_database()
 
@@ -427,12 +415,12 @@ class Filter:
         if not raw_config:
             return self._model_thresholds_cache
 
-        for entry in raw_config.split(","):
+        for entry in raw_config.split(','):
             entry = entry.strip()
             if not entry:
                 continue
 
-            parts = entry.split(":")
+            parts = entry.split(':')
             if len(parts) != 3:
                 continue
 
@@ -442,8 +430,8 @@ class Filter:
                 max_context = int(parts[2].strip())
 
                 self._model_thresholds_cache[model_id] = {
-                    "compression_threshold_tokens": compression_threshold,
-                    "max_context_tokens": max_context,
+                    'compression_threshold_tokens': compression_threshold,
+                    'max_context_tokens': max_context,
                 }
             except ValueError:
                 continue
@@ -456,9 +444,7 @@ class Filter:
         db_module = self._owui_db
         db_context = None
         if db_module is not None:
-            db_context = getattr(db_module, "get_db_context", None) or getattr(
-                db_module, "get_db", None
-            )
+            db_context = getattr(db_module, 'get_db_context', None) or getattr(db_module, 'get_db', None)
 
         if callable(db_context):
             with db_context() as session:
@@ -467,15 +453,13 @@ class Filter:
 
         factory = None
         if db_module is not None:
-            factory = getattr(db_module, "SessionLocal", None) or getattr(
-                db_module, "ScopedSession", None
-            )
+            factory = getattr(db_module, 'SessionLocal', None) or getattr(db_module, 'ScopedSession', None)
         if callable(factory):
             session = factory()
             try:
                 yield session
             finally:
-                close = getattr(session, "close", None)
+                close = getattr(session, 'close', None)
                 if callable(close):
                     close()
             return
@@ -492,23 +476,23 @@ class Filter:
             try:
                 session.close()
             except Exception as exc:  # pragma: no cover - best-effort cleanup
-                logger.warning(f"[Database] ⚠️ Failed to close fallback session: {exc}")
+                logger.warning(f'[Database] ⚠️ Failed to close fallback session: {exc}')
 
     def _init_database(self):
         """Initializes the database table using Open WebUI's shared connection."""
         try:
             if self._db_engine is None:
                 raise RuntimeError(
-                    "Open WebUI database engine is unavailable. Ensure Open WebUI is configured with a valid DATABASE_URL."
+                    'Open WebUI database engine is unavailable. Ensure Open WebUI is configured with a valid DATABASE_URL.'
                 )
 
             # Check if table exists using SQLAlchemy inspect
             inspector = inspect(self._db_engine)
             # Support schema if configured
             has_table = (
-                inspector.has_table("chat_summary", schema=owui_schema)
+                inspector.has_table('chat_summary', schema=owui_schema)
                 if owui_schema
-                else inspector.has_table("chat_summary")
+                else inspector.has_table('chat_summary')
             )
 
             if not has_table:
@@ -523,36 +507,32 @@ class Filter:
                 )
 
         except Exception as e:
-            logger.error(f"[Database] ❌ Initialization failed: {str(e)}")
+            logger.error(f'[Database] ❌ Initialization failed: {str(e)}')
 
     class Valves(BaseModel):
-        priority: int = Field(
-            default=10, description="Priority level for the filter operations."
-        )
+        priority: int = Field(default=10, description='Priority level for the filter operations.')
         # Token related parameters
         compression_threshold_tokens: int = Field(
             default=64000,
             ge=0,
-            description="When total context Token count exceeds this value, trigger compression (Global Default)",
+            description='When total context Token count exceeds this value, trigger compression (Global Default)',
         )
         max_context_tokens: int = Field(
             default=128000,
             ge=0,
-            description="Hard limit for context. Exceeding this value will force removal of earliest messages (Global Default)",
+            description='Hard limit for context. Exceeding this value will force removal of earliest messages (Global Default)',
         )
         model_thresholds: str = Field(
-            default="",
-            description="Per-model threshold overrides. Format: model_id:compression_threshold:max_context (comma-separated). Example: gpt-4:8000:32000, claude-3:100000:200000",
+            default='',
+            description='Per-model threshold overrides. Format: model_id:compression_threshold:max_context (comma-separated). Example: gpt-4:8000:32000, claude-3:100000:200000',
         )
 
         keep_first: int = Field(
             default=1,
             ge=0,
-            description="Always keep the first N messages. Set to 0 to disable.",
+            description='Always keep the first N messages. Set to 0 to disable.',
         )
-        keep_last: int = Field(
-            default=6, ge=0, description="Always keep the last N full messages."
-        )
+        keep_last: int = Field(default=6, ge=0, description='Always keep the last N full messages.')
         summary_model: Optional[str] = Field(
             default=None,
             description="The model ID used to generate the summary. If empty, uses the current conversation's model. Used to match configurations in model_thresholds.",
@@ -560,31 +540,25 @@ class Filter:
         summary_model_max_context: int = Field(
             default=0,
             ge=0,
-            description="Max context tokens for the summary model. If 0, falls back to model_thresholds or global max_context_tokens. Example: gemini-flash=1000000, gpt-4o-mini=128000.",
+            description='Max context tokens for the summary model. If 0, falls back to model_thresholds or global max_context_tokens. Example: gemini-flash=1000000, gpt-4o-mini=128000.',
         )
         max_summary_tokens: int = Field(
             default=16384,
             ge=1,
-            description="The maximum number of tokens for the summary.",
+            description='The maximum number of tokens for the summary.',
         )
         summary_temperature: float = Field(
             default=0.1,
             ge=0.0,
             le=2.0,
-            description="The temperature for summary generation.",
+            description='The temperature for summary generation.',
         )
-        debug_mode: bool = Field(
-            default=True, description="Enable detailed logging for debugging."
-        )
-        show_debug_log: bool = Field(
-            default=False, description="Show debug logs in the frontend console"
-        )
-        show_token_usage_status: bool = Field(
-            default=True, description="Show token usage status notification"
-        )
+        debug_mode: bool = Field(default=True, description='Enable detailed logging for debugging.')
+        show_debug_log: bool = Field(default=False, description='Show debug logs in the frontend console')
+        show_token_usage_status: bool = Field(default=True, description='Show token usage status notification')
         enable_tool_output_trimming: bool = Field(
             default=False,
-            description="Enable trimming of large tool outputs (only works with native function calling).",
+            description='Enable trimming of large tool outputs (only works with native function calling).',
         )
 
     def _save_summary(self, chat_id: str, summary: str, compressed_count: int):
@@ -599,7 +573,7 @@ class Filter:
                     if compressed_count <= existing.compressed_message_count:
                         if self.valves.debug_mode:
                             logger.info(
-                                f"[Storage] Skipping update: New progress ({compressed_count}) is not greater than existing progress ({existing.compressed_message_count})"
+                                f'[Storage] Skipping update: New progress ({compressed_count}) is not greater than existing progress ({existing.compressed_message_count})'
                             )
                         return
 
@@ -619,13 +593,11 @@ class Filter:
                 session.commit()
 
                 if self.valves.debug_mode:
-                    action = "Updated" if existing else "Created"
-                    logger.info(
-                        f"[Storage] Summary has been {action.lower()} in the database (Chat ID: {chat_id})"
-                    )
+                    action = 'Updated' if existing else 'Created'
+                    logger.info(f'[Storage] Summary has been {action.lower()} in the database (Chat ID: {chat_id})')
 
         except Exception as e:
-            logger.error(f"[Storage] ❌ Database save failed: {str(e)}")
+            logger.error(f'[Storage] ❌ Database save failed: {str(e)}')
 
     def _load_summary_record(self, chat_id: str) -> Optional[ChatSummary]:
         """Loads the summary record object from the database."""
@@ -637,7 +609,7 @@ class Filter:
                     session.expunge(record)
                     return record
         except Exception as e:
-            logger.error(f"[Load] ❌ Database read failed: {str(e)}")
+            logger.error(f'[Load] ❌ Database read failed: {str(e)}')
         return None
 
     def _load_summary(self, chat_id: str, body: dict) -> Optional[str]:
@@ -645,9 +617,9 @@ class Filter:
         record = self._load_summary_record(chat_id)
         if record:
             if self.valves.debug_mode:
-                logger.info(f"[Load] Loaded summary from database (Chat ID: {chat_id})")
+                logger.info(f'[Load] Loaded summary from database (Chat ID: {chat_id})')
                 logger.info(
-                    f"[Load] Last updated: {record.updated_at}, Compressed message count: {record.compressed_message_count}"
+                    f'[Load] Last updated: {record.updated_at}, Compressed message count: {record.compressed_message_count}'
                 )
             return record.summary
         return None
@@ -662,9 +634,7 @@ class Filter:
                 return len(TIKTOKEN_ENCODING.encode(text))
             except Exception as e:
                 if self.valves.debug_mode:
-                    logger.warning(
-                        f"[Token Count] tiktoken error: {e}, falling back to character estimation"
-                    )
+                    logger.warning(f'[Token Count] tiktoken error: {e}, falling back to character estimation')
 
         # Fallback strategy: Rough estimation (1 token ≈ 4 chars)
         return len(text) // 4
@@ -674,13 +644,13 @@ class Filter:
         start_time = time.time()
         total_tokens = 0
         for msg in messages:
-            content = msg.get("content", "")
+            content = msg.get('content', '')
             if isinstance(content, list):
                 # Handle multimodal content
-                text_content = ""
+                text_content = ''
                 for part in content:
-                    if isinstance(part, dict) and part.get("type") == "text":
-                        text_content += part.get("text", "")
+                    if isinstance(part, dict) and part.get('type') == 'text':
+                        text_content += part.get('text', '')
                 total_tokens += self._count_tokens(text_content)
             else:
                 total_tokens += self._count_tokens(str(content))
@@ -688,7 +658,7 @@ class Filter:
         duration = (time.time() - start_time) * 1000
         if self.valves.debug_mode:
             logger.info(
-                f"[Token Calc] Calculated {total_tokens} tokens for {len(messages)} messages in {duration:.2f}ms"
+                f'[Token Calc] Calculated {total_tokens} tokens for {len(messages)} messages in {duration:.2f}ms'
             )
 
         return total_tokens
@@ -706,7 +676,7 @@ class Filter:
         # 1. Direct match with model_id
         if model_id in parsed:
             if self.valves.debug_mode:
-                logger.info(f"[Config] Using model-specific configuration: {model_id}")
+                logger.info(f'[Config] Using model-specific configuration: {model_id}')
             return parsed[model_id]
 
         # 2. Try to find base_model_id for custom models
@@ -714,15 +684,11 @@ class Filter:
             model_obj = Models.get_model_by_id(model_id)
             if model_obj:
                 # Check for base_model_id (custom model)
-                base_model_id = getattr(model_obj, "base_model_id", None)
+                base_model_id = getattr(model_obj, 'base_model_id', None)
                 if not base_model_id:
                     # Try base_model_ids (array) - take first one
-                    base_model_ids = getattr(model_obj, "base_model_ids", None)
-                    if (
-                        base_model_ids
-                        and isinstance(base_model_ids, list)
-                        and len(base_model_ids) > 0
-                    ):
+                    base_model_ids = getattr(model_obj, 'base_model_ids', None)
+                    if base_model_ids and isinstance(base_model_ids, list) and len(base_model_ids) > 0:
                         base_model_id = base_model_ids[0]
 
                 if base_model_id and base_model_id in parsed:
@@ -733,55 +699,49 @@ class Filter:
                     return parsed[base_model_id]
         except Exception as e:
             if self.valves.debug_mode:
-                logger.warning(
-                    f"[Config] Failed to lookup base_model for '{model_id}': {e}"
-                )
+                logger.warning(f"[Config] Failed to lookup base_model for '{model_id}': {e}")
 
         # 3. Use global default configuration
         if self.valves.debug_mode:
-            logger.info(
-                f"[Config] Model {model_id} not in model_thresholds, using global parameters"
-            )
+            logger.info(f'[Config] Model {model_id} not in model_thresholds, using global parameters')
 
         return {
-            "compression_threshold_tokens": self.valves.compression_threshold_tokens,
-            "max_context_tokens": self.valves.max_context_tokens,
+            'compression_threshold_tokens': self.valves.compression_threshold_tokens,
+            'max_context_tokens': self.valves.max_context_tokens,
         }
 
-    def _get_chat_context(
-        self, body: dict, __metadata__: Optional[dict] = None
-    ) -> Dict[str, str]:
+    def _get_chat_context(self, body: dict, __metadata__: Optional[dict] = None) -> Dict[str, str]:
         """
         Unified extraction of chat context information (chat_id, message_id).
         Prioritizes extraction from body, then metadata.
         """
-        chat_id = ""
-        message_id = ""
+        chat_id = ''
+        message_id = ''
 
         # 1. Try to get from body
         if isinstance(body, dict):
-            chat_id = body.get("chat_id", "")
-            message_id = body.get("id", "")  # message_id is usually 'id' in body
+            chat_id = body.get('chat_id', '')
+            message_id = body.get('id', '')  # message_id is usually 'id' in body
 
             # Check body.metadata as fallback
             if not chat_id or not message_id:
-                body_metadata = body.get("metadata", {})
+                body_metadata = body.get('metadata', {})
                 if isinstance(body_metadata, dict):
                     if not chat_id:
-                        chat_id = body_metadata.get("chat_id", "")
+                        chat_id = body_metadata.get('chat_id', '')
                     if not message_id:
-                        message_id = body_metadata.get("message_id", "")
+                        message_id = body_metadata.get('message_id', '')
 
         # 2. Try to get from __metadata__ (as supplement)
         if __metadata__ and isinstance(__metadata__, dict):
             if not chat_id:
-                chat_id = __metadata__.get("chat_id", "")
+                chat_id = __metadata__.get('chat_id', '')
             if not message_id:
-                message_id = __metadata__.get("message_id", "")
+                message_id = __metadata__.get('message_id', '')
 
         return {
-            "chat_id": str(chat_id).strip(),
-            "message_id": str(message_id).strip(),
+            'chat_id': str(chat_id).strip(),
+            'message_id': str(message_id).strip(),
         }
 
     async def _emit_debug_log(
@@ -801,17 +761,13 @@ class Filter:
         try:
             # Prepare data for JS
             log_data = {
-                "chatId": chat_id,
-                "originalCount": original_count,
-                "compressedCount": compressed_count,
-                "summaryLength": summary_length,
-                "keptFirst": kept_first,
-                "keptLast": kept_last,
-                "ratio": (
-                    f"{(1 - compressed_count/original_count)*100:.1f}%"
-                    if original_count > 0
-                    else "0%"
-                ),
+                'chatId': chat_id,
+                'originalCount': original_count,
+                'compressedCount': compressed_count,
+                'summaryLength': summary_length,
+                'keptFirst': kept_first,
+                'keptLast': kept_last,
+                'ratio': (f'{(1 - compressed_count / original_count) * 100:.1f}%' if original_count > 0 else '0%'),
             }
 
             # Construct JS code
@@ -832,14 +788,14 @@ class Filter:
 
             await __event_call__(
                 {
-                    "type": "execute",
-                    "data": {"code": js_code},
+                    'type': 'execute',
+                    'data': {'code': js_code},
                 }
             )
         except Exception as e:
-            logger.error(f"Error emitting debug log: {e}")
+            logger.error(f'Error emitting debug log: {e}')
 
-    async def _log(self, message: str, log_type: str = "info", event_call=None):
+    async def _log(self, message: str, log_type: str = 'info', event_call=None):
         """Unified logging to both backend (print) and frontend (console.log)"""
         # Backend logging
         if self.valves.debug_mode:
@@ -848,45 +804,42 @@ class Filter:
         # Frontend logging
         if self.valves.show_debug_log and event_call:
             try:
-                css = "color: #3b82f6;"  # Blue default
-                if log_type == "error":
-                    css = "color: #ef4444; font-weight: bold;"  # Red
-                elif log_type == "warning":
-                    css = "color: #f59e0b;"  # Orange
-                elif log_type == "success":
-                    css = "color: #10b981; font-weight: bold;"  # Green
+                css = 'color: #3b82f6;'  # Blue default
+                if log_type == 'error':
+                    css = 'color: #ef4444; font-weight: bold;'  # Red
+                elif log_type == 'warning':
+                    css = 'color: #f59e0b;'  # Orange
+                elif log_type == 'success':
+                    css = 'color: #10b981; font-weight: bold;'  # Green
 
                 # Clean message for frontend: remove separators and extra newlines
-                lines = message.split("\n")
+                lines = message.split('\n')
                 # Keep lines that don't start with lots of equals or hyphens
                 filtered_lines = [
                     line
                     for line in lines
-                    if not line.strip().startswith("====")
-                    and not line.strip().startswith("----")
+                    if not line.strip().startswith('====') and not line.strip().startswith('----')
                 ]
-                clean_message = "\n".join(filtered_lines).strip()
+                clean_message = '\n'.join(filtered_lines).strip()
 
                 if not clean_message:
                     return
 
                 # Escape quotes in message for JS string
-                safe_message = clean_message.replace('"', '\\"').replace("\n", "\\n")
+                safe_message = clean_message.replace('"', '\\"').replace('\n', '\\n')
 
                 js_code = f"""
                     console.log("%c[Compression] {safe_message}", "{css}");
                 """
                 # Add timeout to prevent blocking if frontend connection is broken
                 await asyncio.wait_for(
-                    event_call({"type": "execute", "data": {"code": js_code}}),
+                    event_call({'type': 'execute', 'data': {'code': js_code}}),
                     timeout=2.0,
                 )
             except asyncio.TimeoutError:
-                logger.warning(
-                    f"Failed to emit log to frontend: Timeout (connection may be broken)"
-                )
+                logger.warning(f'Failed to emit log to frontend: Timeout (connection may be broken)')
             except Exception as e:
-                logger.error(f"Failed to emit log to frontend: {type(e).__name__}: {e}")
+                logger.error(f'Failed to emit log to frontend: {type(e).__name__}: {e}')
 
     async def inlet(
         self,
@@ -903,33 +856,31 @@ class Filter:
         Compression Strategy: Only responsible for injecting existing summaries, no Token calculation.
         """
 
-        messages = body.get("messages", [])
+        messages = body.get('messages', [])
 
         # --- Native Tool Output Trimming (Opt-in, only for native function calling) ---
-        metadata = body.get("metadata", {})
-        is_native_func_calling = metadata.get("function_calling") == "native"
+        metadata = body.get('metadata', {})
+        is_native_func_calling = metadata.get('function_calling') == 'native'
 
         if self.valves.enable_tool_output_trimming and is_native_func_calling:
             trimmed_count = 0
 
             for msg in messages:
-                content = msg.get("content", "")
+                content = msg.get('content', '')
                 if not isinstance(content, str):
                     continue
 
-                role = msg.get("role")
+                role = msg.get('role')
 
                 # Only process assistant messages with native tool outputs
-                if role == "assistant":
+                if role == 'assistant':
                     # Detect tool output markers in assistant content
-                    if "tool_call_id:" in content or (
-                        content.startswith('"') and "\\&quot;" in content
-                    ):
+                    if 'tool_call_id:' in content or (content.startswith('"') and '\\&quot;' in content):
                         # Always trim tool outputs when enabled
 
                         if self.valves.show_debug_log and __event_call__:
                             await self._log(
-                                f"[Inlet] 🔍 Native tool output detected in assistant message.",
+                                f'[Inlet] 🔍 Native tool output detected in assistant message.',
                                 event_call=__event_call__,
                             )
 
@@ -937,10 +888,10 @@ class Filter:
                         # Detect if message contains large tool outputs or code blocks
                         # Improved regex to be less brittle
                         is_tool_output = (
-                            "&quot;" in content
-                            or "Arguments:" in content
-                            or "```" in content
-                            or "<tool_code>" in content
+                            '&quot;' in content
+                            or 'Arguments:' in content
+                            or '```' in content
+                            or '<tool_code>' in content
                         )
 
                         if is_tool_output:
@@ -954,9 +905,7 @@ class Filter:
                             tool_output_pattern = r'(?:""&quot;.*?&quot;""|Arguments:\s*\{[^}]+\}|```.*?```|<tool_code>.*?</tool_code>)\s*'
 
                             # Find all matches
-                            matches = list(
-                                re.finditer(tool_output_pattern, content, re.DOTALL)
-                            )
+                            matches = list(re.finditer(tool_output_pattern, content, re.DOTALL))
 
                             if matches:
                                 # Get the end position of the last match
@@ -966,33 +915,27 @@ class Filter:
                                 final_answer = content[last_match_end:].strip()
 
                                 if final_answer:
-                                    msg["content"] = (
-                                        f"... [Tool outputs trimmed]\n{final_answer}"
-                                    )
+                                    msg['content'] = f'... [Tool outputs trimmed]\n{final_answer}'
                                     trimmed_count += 1
                             else:
                                 # Fallback: If no specific pattern matched, but it was identified as tool output,
                                 # try a simpler split or just mark as trimmed if no final answer can be extracted.
                                 # (Preserving backward compatibility or different model behaviors)
-                                parts = re.split(
-                                    r"(?:Arguments:\s*\{[^}]+\})\n+", content
-                                )
+                                parts = re.split(r'(?:Arguments:\s*\{[^}]+\})\n+', content)
                                 if len(parts) > 1:
                                     final_answer = parts[-1].strip()
                                     if final_answer:
-                                        msg["content"] = (
-                                            f"... [Tool outputs trimmed]\n{final_answer}"
-                                        )
+                                        msg['content'] = f'... [Tool outputs trimmed]\n{final_answer}'
                                         trimmed_count += 1
 
             if trimmed_count > 0 and self.valves.show_debug_log and __event_call__:
                 await self._log(
-                    f"[Inlet] ✂️ Trimmed {trimmed_count} tool output message(s).",
+                    f'[Inlet] ✂️ Trimmed {trimmed_count} tool output message(s).',
                     event_call=__event_call__,
                 )
 
         chat_ctx = self._get_chat_context(body, __metadata__)
-        chat_id = chat_ctx["chat_id"]
+        chat_id = chat_ctx['chat_id']
 
         # Extract system prompt for accurate token calculation
         # 1. For custom models: check DB (Models.get_model_by_id)
@@ -1002,11 +945,11 @@ class Filter:
         # Try to get from DB (custom model)
         # Try to get from DB (custom model)
         try:
-            model_id = body.get("model")
+            model_id = body.get('model')
             if model_id:
                 if self.valves.show_debug_log and __event_call__:
                     await self._log(
-                        f"[Inlet] 🔍 Attempting DB lookup for model: {model_id}",
+                        f'[Inlet] 🔍 Attempting DB lookup for model: {model_id}',
                         event_call=__event_call__,
                     )
 
@@ -1017,7 +960,7 @@ class Filter:
                 if model_obj:
                     if self.valves.show_debug_log and __event_call__:
                         await self._log(
-                            f"[Inlet] ✅ Model found in DB: {model_obj.name} (ID: {model_obj.id})",
+                            f'[Inlet] ✅ Model found in DB: {model_obj.name} (ID: {model_obj.id})',
                             event_call=__event_call__,
                         )
 
@@ -1028,22 +971,22 @@ class Filter:
                             if isinstance(params, str):
                                 params = json.loads(params)
                             # Convert Pydantic model to dict if needed
-                            elif hasattr(params, "model_dump"):
+                            elif hasattr(params, 'model_dump'):
                                 params = params.model_dump()
-                            elif hasattr(params, "dict"):
+                            elif hasattr(params, 'dict'):
                                 params = params.dict()
 
                             # Now params should be a dict
                             if isinstance(params, dict):
-                                system_prompt_content = params.get("system")
+                                system_prompt_content = params.get('system')
                             else:
                                 # Fallback: try getattr
-                                system_prompt_content = getattr(params, "system", None)
+                                system_prompt_content = getattr(params, 'system', None)
 
                             if system_prompt_content:
                                 if self.valves.show_debug_log and __event_call__:
                                     await self._log(
-                                        f"[Inlet] 📝 System prompt found in DB params ({len(system_prompt_content)} chars)",
+                                        f'[Inlet] 📝 System prompt found in DB params ({len(system_prompt_content)} chars)',
                                         event_call=__event_call__,
                                     )
                             else:
@@ -1055,90 +998,86 @@ class Filter:
                         except Exception as e:
                             if self.valves.show_debug_log and __event_call__:
                                 await self._log(
-                                    f"[Inlet] ❌ Failed to parse model params: {e}",
-                                    log_type="error",
+                                    f'[Inlet] ❌ Failed to parse model params: {e}',
+                                    log_type='error',
                                     event_call=__event_call__,
                                 )
 
                     else:
                         if self.valves.show_debug_log and __event_call__:
                             await self._log(
-                                f"[Inlet] ⚠️ Model params are empty",
+                                f'[Inlet] ⚠️ Model params are empty',
                                 event_call=__event_call__,
                             )
                 else:
                     if self.valves.show_debug_log and __event_call__:
                         await self._log(
-                            f"[Inlet] ℹ️ Not a custom model, skipping custom system prompt check",
+                            f'[Inlet] ℹ️ Not a custom model, skipping custom system prompt check',
                             event_call=__event_call__,
                         )
 
         except Exception as e:
             if self.valves.show_debug_log and __event_call__:
                 await self._log(
-                    f"[Inlet] ❌ Error fetching system prompt from DB: {e}",
-                    log_type="error",
+                    f'[Inlet] ❌ Error fetching system prompt from DB: {e}',
+                    log_type='error',
                     event_call=__event_call__,
                 )
             if self.valves.debug_mode:
-                logger.error(f"[Inlet] Error fetching system prompt from DB: {e}")
+                logger.error(f'[Inlet] Error fetching system prompt from DB: {e}')
 
         # Fall back to checking messages (base model or already included)
         if not system_prompt_content:
             for msg in messages:
-                if msg.get("role") == "system":
-                    system_prompt_content = msg.get("content", "")
+                if msg.get('role') == 'system':
+                    system_prompt_content = msg.get('content', '')
                     break
 
         # Build system_prompt_msg for token calculation
         system_prompt_msg = None
         if system_prompt_content:
-            system_prompt_msg = {"role": "system", "content": system_prompt_content}
+            system_prompt_msg = {'role': 'system', 'content': system_prompt_content}
             if self.valves.debug_mode:
-                logger.info(
-                    f"[Inlet] Found system prompt ({len(system_prompt_content)} chars). Including in budget."
-                )
+                logger.info(f'[Inlet] Found system prompt ({len(system_prompt_content)} chars). Including in budget.')
 
         # Log message statistics (Moved here to include extracted system prompt)
         if self.valves.show_debug_log and __event_call__:
             try:
                 msg_stats = {
-                    "user": 0,
-                    "assistant": 0,
-                    "system": 0,
-                    "total": len(messages),
+                    'user': 0,
+                    'assistant': 0,
+                    'system': 0,
+                    'total': len(messages),
                 }
                 for msg in messages:
-                    role = msg.get("role", "unknown")
+                    role = msg.get('role', 'unknown')
                     if role in msg_stats:
                         msg_stats[role] += 1
 
                 # If system prompt was extracted from DB/Model but not in messages, count it
                 if system_prompt_content:
                     # Check if it's already counted (i.e., was in messages)
-                    is_in_messages = any(m.get("role") == "system" for m in messages)
+                    is_in_messages = any(m.get('role') == 'system' for m in messages)
                     if not is_in_messages:
-                        msg_stats["system"] += 1
-                        msg_stats["total"] += 1
+                        msg_stats['system'] += 1
+                        msg_stats['total'] += 1
 
-                stats_str = f"Total: {msg_stats['total']} | User: {msg_stats['user']} | Assistant: {msg_stats['assistant']} | System: {msg_stats['system']}"
-                await self._log(
-                    f"[Inlet] Message Stats: {stats_str}", event_call=__event_call__
-                )
+                stats_str = f'Total: {msg_stats["total"]} | User: {msg_stats["user"]} | Assistant: {msg_stats["assistant"]} | System: {msg_stats["system"]}'
+                await self._log(f'[Inlet] Message Stats: {stats_str}', event_call=__event_call__)
             except Exception as e:
-                logger.error(f"[Inlet] Error logging message stats: {e}")
+                logger.error(f'[Inlet] Error logging message stats: {e}')
 
         if not chat_id:
             await self._log(
-                "[Inlet] ❌ Missing chat_id in metadata, skipping compression",
-                log_type="error",
+                '[Inlet] ❌ Missing chat_id in metadata, skipping compression',
+                log_type='error',
                 event_call=__event_call__,
             )
             return body
 
         if self.valves.debug_mode or self.valves.show_debug_log:
             await self._log(
-                f"\n{'='*60}\n[Inlet] Chat ID: {chat_id}\n[Inlet] Received {len(messages)} messages",
+                f'\n{"=" * 60}\n[Inlet] Chat ID: {chat_id}\n[Inlet] Received {len(messages)} messages',
                 event_call=__event_call__,
             )
 
@@ -1148,7 +1087,7 @@ class Filter:
 
             if raw_config:
                 config_list = [
-                    f"{model}: {cfg['compression_threshold_tokens']}t/{cfg['max_context_tokens']}t"
+                    f'{model}: {cfg["compression_threshold_tokens"]}t/{cfg["max_context_tokens"]}t'
                     for model, cfg in parsed_configs.items()
                 ]
 
@@ -1160,12 +1099,12 @@ class Filter:
                 else:
                     await self._log(
                         f"[Inlet] ⚠️ Invalid Model Configs (Raw: '{raw_config}'): No valid configs parsed. Expected format: 'model_id:threshold:max_context'",
-                        log_type="warning",
+                        log_type='warning',
                         event_call=__event_call__,
                     )
             else:
                 await self._log(
-                    f"[Inlet] 📋 Model Configs: No custom configuration (Global defaults only)",
+                    f'[Inlet] 📋 Model Configs: No custom configuration (Global defaults only)',
                     event_call=__event_call__,
                 )
 
@@ -1174,7 +1113,7 @@ class Filter:
         target_compressed_count = max(0, len(messages) - self.valves.keep_last)
 
         await self._log(
-            f"[Inlet] Recorded target compression progress: {target_compressed_count}",
+            f'[Inlet] Recorded target compression progress: {target_compressed_count}',
             event_call=__event_call__,
         )
 
@@ -1184,7 +1123,7 @@ class Filter:
         # Calculate effective_keep_first to ensure all system messages are protected
         last_system_index = -1
         for i, msg in enumerate(messages):
-            if msg.get("role") == "system":
+            if msg.get('role') == 'system':
                 last_system_index = i
 
         effective_keep_first = max(self.valves.keep_first, last_system_index + 1)
@@ -1207,12 +1146,12 @@ class Filter:
 
             # 2. Summary message (Inserted as Assistant message)
             summary_content = (
-                f"【Previous Summary: The following is a summary of the historical conversation, provided for context only. Do not reply to the summary content itself; answer the subsequent latest questions directly.】\n\n"
-                f"{summary_record.summary}\n\n"
-                f"---\n"
-                f"Below is the recent conversation:"
+                f'【Previous Summary: The following is a summary of the historical conversation, provided for context only. Do not reply to the summary content itself; answer the subsequent latest questions directly.】\n\n'
+                f'{summary_record.summary}\n\n'
+                f'---\n'
+                f'Below is the recent conversation:'
             )
-            summary_msg = {"role": "assistant", "content": summary_content}
+            summary_msg = {'role': 'assistant', 'content': summary_content}
 
             # 3. Tail messages (Tail) - All messages starting from the last compression point
             # Note: Must ensure head messages are not duplicated
@@ -1221,11 +1160,11 @@ class Filter:
 
             if self.valves.show_debug_log and __event_call__:
                 tail_preview = [
-                    f"{i + start_index}: [{m.get('role')}] {m.get('content', '')[:30]}..."
+                    f'{i + start_index}: [{m.get("role")}] {m.get("content", "")[:30]}...'
                     for i, m in enumerate(tail_messages)
                 ]
                 await self._log(
-                    f"[Inlet] 📜 Tail Messages (Start Index: {start_index}): {tail_preview}",
+                    f'[Inlet] 📜 Tail Messages (Start Index: {start_index}): {tail_preview}',
                     event_call=__event_call__,
                 )
 
@@ -1238,33 +1177,29 @@ class Filter:
             calc_messages = candidate_messages
             if system_prompt_msg:
                 # Check if system prompt is already in head_messages
-                is_in_head = any(m.get("role") == "system" for m in head_messages)
+                is_in_head = any(m.get('role') == 'system' for m in head_messages)
                 if not is_in_head:
                     calc_messages = [system_prompt_msg] + candidate_messages
 
             # Get max context limit
-            model = self._clean_model_id(body.get("model"))
+            model = self._clean_model_id(body.get('model'))
             thresholds = self._get_model_thresholds(model)
-            max_context_tokens = thresholds.get(
-                "max_context_tokens", self.valves.max_context_tokens
-            )
+            max_context_tokens = thresholds.get('max_context_tokens', self.valves.max_context_tokens)
 
             # Calculate total tokens
-            total_tokens = await asyncio.to_thread(
-                self._calculate_messages_tokens, calc_messages
-            )
+            total_tokens = await asyncio.to_thread(self._calculate_messages_tokens, calc_messages)
 
             # Preflight Check Log
             await self._log(
-                f"[Inlet] 🔎 Preflight Check: {total_tokens}t / {max_context_tokens}t ({(total_tokens/max_context_tokens*100):.1f}%)",
+                f'[Inlet] 🔎 Preflight Check: {total_tokens}t / {max_context_tokens}t ({(total_tokens / max_context_tokens * 100):.1f}%)',
                 event_call=__event_call__,
             )
 
             # If over budget, reduce history (Keep Last)
             if total_tokens > max_context_tokens:
                 await self._log(
-                    f"[Inlet] ⚠️ Candidate prompt ({total_tokens} Tokens) exceeds limit ({max_context_tokens}). Reducing history...",
-                    log_type="warning",
+                    f'[Inlet] ⚠️ Candidate prompt ({total_tokens} Tokens) exceeds limit ({max_context_tokens}). Reducing history...',
+                    log_type='warning',
                     event_call=__event_call__,
                 )
 
@@ -1282,11 +1217,9 @@ class Filter:
                         if i == len(tail_messages) - 1:
                             break
 
-                        if msg.get("role") == "assistant":
-                            content = str(msg.get("content", ""))
-                            is_trimmed = msg.get("metadata", {}).get(
-                                "is_trimmed", False
-                            )
+                        if msg.get('role') == 'assistant':
+                            content = str(msg.get('content', ''))
+                            is_trimmed = msg.get('metadata', {}).get('is_trimmed', False)
                             # Only target messages that are reasonably long (> 200 chars)
                             if len(content) > 200 and not is_trimmed:
                                 target_msg = msg
@@ -1295,8 +1228,8 @@ class Filter:
 
                     # If found a suitable assistant message, apply structure-aware trimming
                     if target_msg:
-                        content = str(target_msg.get("content", ""))
-                        lines = content.split("\n")
+                        content = str(target_msg.get('content', ''))
+                        lines = content.split('\n')
                         kept_lines = []
 
                         # Logic: Keep headers, first non-empty line, last non-empty line
@@ -1315,7 +1248,7 @@ class Filter:
                                 continue
 
                             # Keep headers (H1-H6, requires space after #)
-                            if re.match(r"^#{1,6}\s+", stripped):
+                            if re.match(r'^#{1,6}\s+', stripped):
                                 kept_lines.append(line)
                                 continue
 
@@ -1325,7 +1258,7 @@ class Filter:
                                 first_line_found = True
                                 # Add placeholder if there's more content coming
                                 if idx < last_line_idx:
-                                    kept_lines.append("\n... [Content collapsed] ...\n")
+                                    kept_lines.append('\n... [Content collapsed] ...\n')
                                 continue
 
                             # Keep last non-empty line
@@ -1334,27 +1267,27 @@ class Filter:
                                 continue
 
                         # Update message content
-                        new_content = "\n".join(kept_lines)
+                        new_content = '\n'.join(kept_lines)
 
                         # Safety check: If trimming didn't save much (e.g. mostly headers), force drop
                         if len(new_content) > len(content) * 0.8:
                             # Fallback to drop if structure preservation is too verbose
                             pass
                         else:
-                            target_msg["content"] = new_content
-                            if "metadata" not in target_msg:
-                                target_msg["metadata"] = {}
-                            target_msg["metadata"]["is_trimmed"] = True
+                            target_msg['content'] = new_content
+                            if 'metadata' not in target_msg:
+                                target_msg['metadata'] = {}
+                            target_msg['metadata']['is_trimmed'] = True
 
                             # Calculate token reduction
                             old_tokens = self._count_tokens(content)
-                            new_tokens = self._count_tokens(target_msg["content"])
+                            new_tokens = self._count_tokens(target_msg['content'])
                             diff = old_tokens - new_tokens
                             total_tokens -= diff
 
                             if self.valves.show_debug_log and __event_call__:
                                 await self._log(
-                                    f"[Inlet] 📉 Structure-trimmed Assistant message. Saved: {diff} tokens.",
+                                    f'[Inlet] 📉 Structure-trimmed Assistant message. Saved: {diff} tokens.',
                                     event_call=__event_call__,
                                 )
                             continue
@@ -1362,12 +1295,12 @@ class Filter:
                     # Strategy 2: Fallback - Drop Oldest Message Entirely (FIFO)
                     # (User requested to remove progressive trimming for other cases)
                     dropped = tail_messages.pop(0)
-                    dropped_tokens = self._count_tokens(str(dropped.get("content", "")))
+                    dropped_tokens = self._count_tokens(str(dropped.get('content', '')))
                     total_tokens -= dropped_tokens
 
                     if self.valves.show_debug_log and __event_call__:
                         await self._log(
-                            f"[Inlet] 🗑️ Dropped message from history to fit context. Role: {dropped.get('role')}, Tokens: {dropped_tokens}",
+                            f'[Inlet] 🗑️ Dropped message from history to fit context. Role: {dropped.get("role")}, Tokens: {dropped_tokens}',
                             event_call=__event_call__,
                         )
 
@@ -1375,52 +1308,44 @@ class Filter:
                 candidate_messages = head_messages + [summary_msg] + tail_messages
 
                 await self._log(
-                    f"[Inlet] ✂️ History reduced. New total: {total_tokens} Tokens (Tail size: {len(tail_messages)})",
+                    f'[Inlet] ✂️ History reduced. New total: {total_tokens} Tokens (Tail size: {len(tail_messages)})',
                     event_call=__event_call__,
                 )
 
             final_messages = candidate_messages
 
             # Calculate detailed token stats for logging
-            system_tokens = (
-                self._count_tokens(system_prompt_msg.get("content", ""))
-                if system_prompt_msg
-                else 0
-            )
+            system_tokens = self._count_tokens(system_prompt_msg.get('content', '')) if system_prompt_msg else 0
             head_tokens = self._calculate_messages_tokens(head_messages)
             summary_tokens = self._count_tokens(summary_content)
             tail_tokens = self._calculate_messages_tokens(tail_messages)
 
-            system_info = (
-                f"System({system_tokens}t)" if system_prompt_msg else "System(0t)"
-            )
+            system_info = f'System({system_tokens}t)' if system_prompt_msg else 'System(0t)'
 
-            total_section_tokens = (
-                system_tokens + head_tokens + summary_tokens + tail_tokens
-            )
+            total_section_tokens = system_tokens + head_tokens + summary_tokens + tail_tokens
 
             await self._log(
-                f"[Inlet] Applied summary: {system_info} + Head({len(head_messages)} msg, {head_tokens}t) + Summary({summary_tokens}t) + Tail({len(tail_messages)} msg, {tail_tokens}t) = Total({total_section_tokens}t)",
-                log_type="success",
+                f'[Inlet] Applied summary: {system_info} + Head({len(head_messages)} msg, {head_tokens}t) + Summary({summary_tokens}t) + Tail({len(tail_messages)} msg, {tail_tokens}t) = Total({total_section_tokens}t)',
+                log_type='success',
                 event_call=__event_call__,
             )
 
             # Prepare status message (Context Usage format)
             if max_context_tokens > 0:
                 usage_ratio = total_section_tokens / max_context_tokens
-                status_msg = f"Context Usage (Estimated): {total_section_tokens} / {max_context_tokens} Tokens ({usage_ratio*100:.1f}%)"
+                status_msg = f'Context Usage (Estimated): {total_section_tokens} / {max_context_tokens} Tokens ({usage_ratio * 100:.1f}%)'
                 if usage_ratio > 0.9:
-                    status_msg += " | ⚠️ High Usage"
+                    status_msg += ' | ⚠️ High Usage'
             else:
-                status_msg = f"Loaded historical summary (Hidden {compressed_count} historical messages)"
+                status_msg = f'Loaded historical summary (Hidden {compressed_count} historical messages)'
 
             if __event_emitter__:
                 await __event_emitter__(
                     {
-                        "type": "status",
-                        "data": {
-                            "description": status_msg,
-                            "done": True,
+                        'type': 'status',
+                        'data': {
+                            'description': status_msg,
+                            'done': True,
                         },
                     }
                 )
@@ -1443,25 +1368,21 @@ class Filter:
             # Include system prompt in calculation
             calc_messages = final_messages
             if system_prompt_msg:
-                is_in_messages = any(m.get("role") == "system" for m in final_messages)
+                is_in_messages = any(m.get('role') == 'system' for m in final_messages)
                 if not is_in_messages:
                     calc_messages = [system_prompt_msg] + final_messages
 
             # Get max context limit
-            model = self._clean_model_id(body.get("model"))
+            model = self._clean_model_id(body.get('model'))
             thresholds = self._get_model_thresholds(model) or {}
-            max_context_tokens = thresholds.get(
-                "max_context_tokens", self.valves.max_context_tokens
-            )
+            max_context_tokens = thresholds.get('max_context_tokens', self.valves.max_context_tokens)
 
-            total_tokens = await asyncio.to_thread(
-                self._calculate_messages_tokens, calc_messages
-            )
+            total_tokens = await asyncio.to_thread(self._calculate_messages_tokens, calc_messages)
 
             if total_tokens > max_context_tokens:
                 await self._log(
-                    f"[Inlet] ⚠️ Original messages ({total_tokens} Tokens) exceed limit ({max_context_tokens}). Reducing history...",
-                    log_type="warning",
+                    f'[Inlet] ⚠️ Original messages ({total_tokens} Tokens) exceed limit ({max_context_tokens}). Reducing history...',
+                    log_type='warning',
                     event_call=__event_call__,
                 )
 
@@ -1472,41 +1393,40 @@ class Filter:
 
                 while (
                     total_tokens > max_context_tokens
-                    and len(final_messages)
-                    > start_trim_index + 1  # Keep at least 1 message after keep_first
+                    and len(final_messages) > start_trim_index + 1  # Keep at least 1 message after keep_first
                 ):
                     dropped = final_messages.pop(start_trim_index)
-                    dropped_tokens = self._count_tokens(str(dropped.get("content", "")))
+                    dropped_tokens = self._count_tokens(str(dropped.get('content', '')))
                     total_tokens -= dropped_tokens
 
                 await self._log(
-                    f"[Inlet] ✂️ Messages reduced. New total: {total_tokens} Tokens",
+                    f'[Inlet] ✂️ Messages reduced. New total: {total_tokens} Tokens',
                     event_call=__event_call__,
                 )
 
             # Send status notification (Context Usage format)
             if __event_emitter__:
-                status_msg = f"Context Usage (Estimated): {total_tokens} / {max_context_tokens} Tokens"
+                status_msg = f'Context Usage (Estimated): {total_tokens} / {max_context_tokens} Tokens'
                 if max_context_tokens > 0:
                     usage_ratio = total_tokens / max_context_tokens
-                    status_msg += f" ({usage_ratio*100:.1f}%)"
+                    status_msg += f' ({usage_ratio * 100:.1f}%)'
                     if usage_ratio > 0.9:
-                        status_msg += " | ⚠️ High Usage"
+                        status_msg += ' | ⚠️ High Usage'
 
                 await __event_emitter__(
                     {
-                        "type": "status",
-                        "data": {
-                            "description": status_msg,
-                            "done": True,
+                        'type': 'status',
+                        'data': {
+                            'description': status_msg,
+                            'done': True,
                         },
                     }
                 )
 
-        body["messages"] = final_messages
+        body['messages'] = final_messages
 
         await self._log(
-            f"[Inlet] Final send: {len(body['messages'])} messages\n{'='*60}\n",
+            f'[Inlet] Final send: {len(body["messages"])} messages\n{"=" * 60}\n',
             event_call=__event_call__,
         )
 
@@ -1525,16 +1445,16 @@ class Filter:
         Calculates Token count in the background and triggers summary generation (does not block current response, does not affect content output).
         """
         chat_ctx = self._get_chat_context(body, __metadata__)
-        chat_id = chat_ctx["chat_id"]
+        chat_id = chat_ctx['chat_id']
         if not chat_id:
             await self._log(
-                "[Outlet] ❌ Missing chat_id in metadata, skipping compression",
-                log_type="error",
+                '[Outlet] ❌ Missing chat_id in metadata, skipping compression',
+                log_type='error',
                 event_call=__event_call__,
             )
             return body
-        model = body.get("model") or ""
-        messages = body.get("messages", [])
+        model = body.get('model') or ''
+        messages = body.get('messages', [])
 
         # Calculate target compression progress directly
         target_compressed_count = max(0, len(messages) - self.valves.keep_last)
@@ -1569,60 +1489,56 @@ class Filter:
         """
 
         try:
-            messages = body.get("messages", [])
+            messages = body.get('messages', [])
 
             # Clean model ID
             model = self._clean_model_id(model)
 
             if self.valves.debug_mode or self.valves.show_debug_log:
                 await self._log(
-                    f"\n{'='*60}\n[Outlet] Chat ID: {chat_id}\n[Outlet] Response complete\n[Outlet] Calculated target compression progress: {target_compressed_count} (Messages: {len(messages)})",
+                    f'\n{"=" * 60}\n[Outlet] Chat ID: {chat_id}\n[Outlet] Response complete\n[Outlet] Calculated target compression progress: {target_compressed_count} (Messages: {len(messages)})',
                     event_call=__event_call__,
                 )
                 await self._log(
-                    f"[Outlet] Background processing started\n{'='*60}\n",
+                    f'[Outlet] Background processing started\n{"=" * 60}\n',
                     event_call=__event_call__,
                 )
 
             # Get threshold configuration for current model
             thresholds = self._get_model_thresholds(model) or {}
             compression_threshold_tokens = thresholds.get(
-                "compression_threshold_tokens", self.valves.compression_threshold_tokens
+                'compression_threshold_tokens', self.valves.compression_threshold_tokens
             )
 
             await self._log(
-                f"\n[🔍 Background Calculation] Starting Token count...",
+                f'\n[🔍 Background Calculation] Starting Token count...',
                 event_call=__event_call__,
             )
 
             # Calculate Token count in a background thread
-            current_tokens = await asyncio.to_thread(
-                self._calculate_messages_tokens, messages
-            )
+            current_tokens = await asyncio.to_thread(self._calculate_messages_tokens, messages)
 
             await self._log(
-                f"[🔍 Background Calculation] Token count: {current_tokens}",
+                f'[🔍 Background Calculation] Token count: {current_tokens}',
                 event_call=__event_call__,
             )
 
             # Send status notification (Context Usage format)
             if __event_emitter__ and self.valves.show_token_usage_status:
-                max_context_tokens = thresholds.get(
-                    "max_context_tokens", self.valves.max_context_tokens
-                )
-                status_msg = f"Context Usage (Estimated): {current_tokens} / {max_context_tokens} Tokens"
+                max_context_tokens = thresholds.get('max_context_tokens', self.valves.max_context_tokens)
+                status_msg = f'Context Usage (Estimated): {current_tokens} / {max_context_tokens} Tokens'
                 if max_context_tokens > 0:
                     usage_ratio = current_tokens / max_context_tokens
-                    status_msg += f" ({usage_ratio*100:.1f}%)"
+                    status_msg += f' ({usage_ratio * 100:.1f}%)'
                     if usage_ratio > 0.9:
-                        status_msg += " | ⚠️ High Usage"
+                        status_msg += ' | ⚠️ High Usage'
 
                 await __event_emitter__(
                     {
-                        "type": "status",
-                        "data": {
-                            "description": status_msg,
-                            "done": True,
+                        'type': 'status',
+                        'data': {
+                            'description': status_msg,
+                            'done': True,
                         },
                     }
                 )
@@ -1630,8 +1546,8 @@ class Filter:
             # Check if compression is needed
             if current_tokens >= compression_threshold_tokens:
                 await self._log(
-                    f"[🔍 Background Calculation] ⚡ Compression threshold triggered (Token: {current_tokens} >= {compression_threshold_tokens})",
-                    log_type="warning",
+                    f'[🔍 Background Calculation] ⚡ Compression threshold triggered (Token: {current_tokens} >= {compression_threshold_tokens})',
+                    log_type='warning',
                     event_call=__event_call__,
                 )
 
@@ -1647,14 +1563,14 @@ class Filter:
                 )
             else:
                 await self._log(
-                    f"[🔍 Background Calculation] Compression threshold not reached (Token: {current_tokens} < {compression_threshold_tokens})",
+                    f'[🔍 Background Calculation] Compression threshold not reached (Token: {current_tokens} < {compression_threshold_tokens})',
                     event_call=__event_call__,
                 )
 
         except Exception as e:
             await self._log(
-                f"[🔍 Background Calculation] ❌ Error: {str(e)}",
-                log_type="error",
+                f'[🔍 Background Calculation] ❌ Error: {str(e)}',
+                log_type='error',
                 event_call=__event_call__,
             )
 
@@ -1683,17 +1599,15 @@ class Filter:
         3. Generate summary for the remaining middle messages.
         """
         try:
-            await self._log(
-                f"\n[🤖 Async Summary Task] Starting...", event_call=__event_call__
-            )
+            await self._log(f'\n[🤖 Async Summary Task] Starting...', event_call=__event_call__)
 
             # 1. Get target compression progress
             # If target_compressed_count is not passed (should not happen with new logic), estimate it
             if target_compressed_count is None:
                 target_compressed_count = max(0, len(messages) - self.valves.keep_last)
                 await self._log(
-                    f"[🤖 Async Summary Task] ⚠️ target_compressed_count is None, estimating: {target_compressed_count}",
-                    log_type="warning",
+                    f'[🤖 Async Summary Task] ⚠️ target_compressed_count is None, estimating: {target_compressed_count}',
+                    log_type='warning',
                     event_call=__event_call__,
                 )
 
@@ -1706,7 +1620,7 @@ class Filter:
             # Ensure indices are valid
             if start_index >= end_index:
                 await self._log(
-                    f"[🤖 Async Summary Task] Middle messages empty (Start: {start_index}, End: {end_index}), skipping",
+                    f'[🤖 Async Summary Task] Middle messages empty (Start: {start_index}, End: {end_index}), skipping',
                     event_call=__event_call__,
                 )
                 return
@@ -1716,31 +1630,31 @@ class Filter:
 
             if self.valves.show_debug_log and __event_call__:
                 middle_preview = [
-                    f"{i + start_index}: [{m.get('role')}] {m.get('content', '')[:20]}..."
+                    f'{i + start_index}: [{m.get("role")}] {m.get("content", "")[:20]}...'
                     for i, m in enumerate(middle_messages[:3])
                 ]
                 tail_preview = [
-                    f"{i + end_index}: [{m.get('role')}] {m.get('content', '')[:20]}..."
+                    f'{i + end_index}: [{m.get("role")}] {m.get("content", "")[:20]}...'
                     for i, m in enumerate(tail_preview_msgs)
                 ]
                 await self._log(
-                    f"[🤖 Async Summary Task] 📊 Boundary Check:\n"
-                    f"  - Middle (Compressing): {len(middle_messages)} msgs (Indices {start_index}-{end_index-1}) -> Preview: {middle_preview}\n"
-                    f"  - Tail (Keeping): {len(tail_preview_msgs)} msgs (Indices {end_index}-End) -> Preview: {tail_preview}",
+                    f'[🤖 Async Summary Task] 📊 Boundary Check:\n'
+                    f'  - Middle (Compressing): {len(middle_messages)} msgs (Indices {start_index}-{end_index - 1}) -> Preview: {middle_preview}\n'
+                    f'  - Tail (Keeping): {len(tail_preview_msgs)} msgs (Indices {end_index}-End) -> Preview: {tail_preview}',
                     event_call=__event_call__,
                 )
 
             # 3. Check Token limit and truncate (Max Context Truncation)
             # [Optimization] Use the summary model's (if any) threshold to decide how many middle messages can be processed
             # This allows using a long-window model (like gemini-flash) to compress history exceeding the current model's window
-            summary_model_id = self._clean_model_id(
-                self.valves.summary_model
-            ) or self._clean_model_id(body.get("model"))
+            summary_model_id = self._clean_model_id(self.valves.summary_model) or self._clean_model_id(
+                body.get('model')
+            )
 
             if not summary_model_id:
                 await self._log(
-                    "[🤖 Async Summary Task] ⚠️ Summary model does not exist, skipping compression",
-                    log_type="warning",
+                    '[🤖 Async Summary Task] ⚠️ Summary model does not exist, skipping compression',
+                    log_type='warning',
                     event_call=__event_call__,
                 )
                 return
@@ -1750,28 +1664,24 @@ class Filter:
             if self.valves.summary_model_max_context > 0:
                 max_context_tokens = self.valves.summary_model_max_context
             else:
-                max_context_tokens = thresholds.get(
-                    "max_context_tokens", self.valves.max_context_tokens
-                )
+                max_context_tokens = thresholds.get('max_context_tokens', self.valves.max_context_tokens)
 
             await self._log(
-                f"[🤖 Async Summary Task] Using max limit for model {summary_model_id}: {max_context_tokens} Tokens",
+                f'[🤖 Async Summary Task] Using max limit for model {summary_model_id}: {max_context_tokens} Tokens',
                 event_call=__event_call__,
             )
 
             # Calculate tokens for middle messages only (plus buffer for prompt)
             # We only send middle_messages to the summary model, so we shouldn't count the full history against its limit.
-            middle_tokens = await asyncio.to_thread(
-                self._calculate_messages_tokens, middle_messages
-            )
+            middle_tokens = await asyncio.to_thread(self._calculate_messages_tokens, middle_messages)
             # Add buffer for prompt and output (approx 2000 tokens)
             estimated_input_tokens = middle_tokens + 2000
 
             if estimated_input_tokens > max_context_tokens:
                 excess_tokens = estimated_input_tokens - max_context_tokens
                 await self._log(
-                    f"[🤖 Async Summary Task] ⚠️ Middle messages ({middle_tokens} Tokens) + Buffer exceed summary model limit ({max_context_tokens}), need to remove approx {excess_tokens} Tokens",
-                    log_type="warning",
+                    f'[🤖 Async Summary Task] ⚠️ Middle messages ({middle_tokens} Tokens) + Buffer exceed summary model limit ({max_context_tokens}), need to remove approx {excess_tokens} Tokens',
+                    log_type='warning',
                     event_call=__event_call__,
                 )
 
@@ -1781,20 +1691,18 @@ class Filter:
 
                 while removed_tokens < excess_tokens and middle_messages:
                     msg_to_remove = middle_messages.pop(0)
-                    msg_tokens = self._count_tokens(
-                        str(msg_to_remove.get("content", ""))
-                    )
+                    msg_tokens = self._count_tokens(str(msg_to_remove.get('content', '')))
                     removed_tokens += msg_tokens
                     removed_count += 1
 
                 await self._log(
-                    f"[🤖 Async Summary Task] Removed {removed_count} messages, totaling {removed_tokens} Tokens",
+                    f'[🤖 Async Summary Task] Removed {removed_count} messages, totaling {removed_tokens} Tokens',
                     event_call=__event_call__,
                 )
 
             if not middle_messages:
                 await self._log(
-                    f"[🤖 Async Summary Task] Middle messages empty after truncation, skipping summary generation",
+                    f'[🤖 Async Summary Task] Middle messages empty after truncation, skipping summary generation',
                     event_call=__event_call__,
                 )
                 return
@@ -1809,10 +1717,10 @@ class Filter:
             if __event_emitter__:
                 await __event_emitter__(
                     {
-                        "type": "status",
-                        "data": {
-                            "description": "Generating context summary in background...",
-                            "done": False,
+                        'type': 'status',
+                        'data': {
+                            'description': 'Generating context summary in background...',
+                            'done': False,
                         },
                     }
                 )
@@ -1820,48 +1728,46 @@ class Filter:
             new_summary = await self._call_summary_llm(
                 None,
                 conversation_text,
-                {**body, "model": summary_model_id},
+                {**body, 'model': summary_model_id},
                 user_data,
                 __event_call__,
             )
 
             if not new_summary:
                 await self._log(
-                    "[🤖 Async Summary Task] ⚠️ Summary generation returned empty result, skipping save",
-                    log_type="warning",
+                    '[🤖 Async Summary Task] ⚠️ Summary generation returned empty result, skipping save',
+                    log_type='warning',
                     event_call=__event_call__,
                 )
                 return
 
             # 6. Save new summary
             await self._log(
-                "[Optimization] Saving summary in a background thread to avoid blocking the event loop.",
+                '[Optimization] Saving summary in a background thread to avoid blocking the event loop.',
                 event_call=__event_call__,
             )
 
-            await asyncio.to_thread(
-                self._save_summary, chat_id, new_summary, target_compressed_count
-            )
+            await asyncio.to_thread(self._save_summary, chat_id, new_summary, target_compressed_count)
 
             # Send completion status notification
             if __event_emitter__:
                 await __event_emitter__(
                     {
-                        "type": "status",
-                        "data": {
-                            "description": f"Context summary updated (Compressed {len(middle_messages)} messages)",
-                            "done": True,
+                        'type': 'status',
+                        'data': {
+                            'description': f'Context summary updated (Compressed {len(middle_messages)} messages)',
+                            'done': True,
                         },
                     }
                 )
 
             await self._log(
-                f"[🤖 Async Summary Task] ✅ Complete! New summary length: {len(new_summary)} characters",
-                log_type="success",
+                f'[🤖 Async Summary Task] ✅ Complete! New summary length: {len(new_summary)} characters',
+                log_type='success',
                 event_call=__event_call__,
             )
             await self._log(
-                f"[🤖 Async Summary Task] Progress update: Compressed up to original message {target_compressed_count}",
+                f'[🤖 Async Summary Task] Progress update: Compressed up to original message {target_compressed_count}',
                 event_call=__event_call__,
             )
 
@@ -1870,7 +1776,7 @@ class Filter:
                 try:
                     # 1. Fetch System Prompt (DB fallback)
                     system_prompt_msg = None
-                    model_id = body.get("model")
+                    model_id = body.get('model')
                     if model_id:
                         try:
                             model_obj = Models.get_model_by_id(model_id)
@@ -1879,14 +1785,14 @@ class Filter:
                                 if isinstance(params, str):
                                     params = json.loads(params)
                                 if isinstance(params, dict):
-                                    sys_content = params.get("system")
+                                    sys_content = params.get('system')
                                 else:
-                                    sys_content = getattr(params, "system", None)
+                                    sys_content = getattr(params, 'system', None)
 
                                 if sys_content:
                                     system_prompt_msg = {
-                                        "role": "system",
-                                        "content": sys_content,
+                                        'role': 'system',
+                                        'content': sys_content,
                                     }
                         except Exception:
                             pass  # Ignore DB errors here, best effort
@@ -1894,28 +1800,22 @@ class Filter:
                     # 2. Calculate Effective Keep First
                     last_system_index = -1
                     for i, msg in enumerate(messages):
-                        if msg.get("role") == "system":
+                        if msg.get('role') == 'system':
                             last_system_index = i
-                    effective_keep_first = max(
-                        self.valves.keep_first, last_system_index + 1
-                    )
+                    effective_keep_first = max(self.valves.keep_first, last_system_index + 1)
 
                     # 3. Construct Next Context
                     # Head
-                    head_msgs = (
-                        messages[:effective_keep_first]
-                        if effective_keep_first > 0
-                        else []
-                    )
+                    head_msgs = messages[:effective_keep_first] if effective_keep_first > 0 else []
 
                     # Summary
                     summary_content = (
-                        f"【System Prompt: The following is a summary of the historical conversation, provided for context only. Do not reply to the summary content itself; answer the subsequent latest questions directly.】\n\n"
-                        f"{new_summary}\n\n"
-                        f"---\n"
-                        f"Below is the recent conversation:"
+                        f'【System Prompt: The following is a summary of the historical conversation, provided for context only. Do not reply to the summary content itself; answer the subsequent latest questions directly.】\n\n'
+                        f'{new_summary}\n\n'
+                        f'---\n'
+                        f'Below is the recent conversation:'
                     )
-                    summary_msg = {"role": "assistant", "content": summary_content}
+                    summary_msg = {'role': 'assistant', 'content': summary_content}
 
                     # Tail (using target_compressed_count which is what we just compressed up to)
                     # Note: target_compressed_count is the index *after* the last compressed message?
@@ -1930,7 +1830,7 @@ class Filter:
 
                     # Inject system prompt if needed
                     if system_prompt_msg:
-                        is_in_head = any(m.get("role") == "system" for m in head_msgs)
+                        is_in_head = any(m.get('role') == 'system' for m in head_msgs)
                         if not is_in_head:
                             next_context = [system_prompt_msg] + next_context
 
@@ -1938,81 +1838,79 @@ class Filter:
                     token_count = self._calculate_messages_tokens(next_context)
 
                     # 5. Get Thresholds & Calculate Ratio
-                    model = self._clean_model_id(body.get("model"))
+                    model = self._clean_model_id(body.get('model'))
                     thresholds = self._get_model_thresholds(model)
-                    max_context_tokens = thresholds.get(
-                        "max_context_tokens", self.valves.max_context_tokens
-                    )
+                    max_context_tokens = thresholds.get('max_context_tokens', self.valves.max_context_tokens)
                     # 6. Emit Status
-                    status_msg = f"Context Summary Updated: {token_count} / {max_context_tokens} Tokens"
+                    status_msg = f'Context Summary Updated: {token_count} / {max_context_tokens} Tokens'
                     if max_context_tokens > 0:
                         ratio = (token_count / max_context_tokens) * 100
-                        status_msg += f" ({ratio:.1f}%)"
+                        status_msg += f' ({ratio:.1f}%)'
                         if ratio > 90.0:
-                            status_msg += " | ⚠️ High Usage"
+                            status_msg += ' | ⚠️ High Usage'
 
                     await __event_emitter__(
                         {
-                            "type": "status",
-                            "data": {
-                                "description": status_msg,
-                                "done": True,
+                            'type': 'status',
+                            'data': {
+                                'description': status_msg,
+                                'done': True,
                             },
                         }
                     )
                 except Exception as e:
                     await self._log(
-                        f"[Status] Error calculating tokens: {e}",
-                        log_type="error",
+                        f'[Status] Error calculating tokens: {e}',
+                        log_type='error',
                         event_call=__event_call__,
                     )
 
         except Exception as e:
             await self._log(
-                f"[🤖 Async Summary Task] ❌ Error: {str(e)}",
-                log_type="error",
+                f'[🤖 Async Summary Task] ❌ Error: {str(e)}',
+                log_type='error',
                 event_call=__event_call__,
             )
 
             if __event_emitter__:
                 await __event_emitter__(
                     {
-                        "type": "status",
-                        "data": {
-                            "description": f"Summary Error: {str(e)[:100]}...",
-                            "done": True,
+                        'type': 'status',
+                        'data': {
+                            'description': f'Summary Error: {str(e)[:100]}...',
+                            'done': True,
                         },
                     }
                 )
 
             import traceback
 
-            logger.exception("[🤖 Async Summary Task] Unhandled exception")
+            logger.exception('[🤖 Async Summary Task] Unhandled exception')
 
     def _format_messages_for_summary(self, messages: list) -> str:
         """Formats messages for summarization."""
         formatted = []
         for i, msg in enumerate(messages, 1):
-            role = msg.get("role", "unknown")
-            content = msg.get("content", "")
+            role = msg.get('role', 'unknown')
+            content = msg.get('content', '')
 
             # Handle multimodal content
             if isinstance(content, list):
                 text_parts = []
                 for part in content:
-                    if isinstance(part, dict) and part.get("type") == "text":
-                        text_parts.append(part.get("text", ""))
-                content = " ".join(text_parts)
+                    if isinstance(part, dict) and part.get('type') == 'text':
+                        text_parts.append(part.get('text', ''))
+                content = ' '.join(text_parts)
 
             # Handle role name
-            role_name = {"user": "User", "assistant": "Assistant"}.get(role, role)
+            role_name = {'user': 'User', 'assistant': 'Assistant'}.get(role, role)
 
             # User requested to remove truncation to allow full context for summary
             # unless it exceeds model limits (which is handled by the LLM call itself or max_tokens)
 
-            formatted.append(f"[{i}] {role_name}: {content}")
+            formatted.append(f'[{i}] {role_name}: {content}')
 
-        return "\n\n".join(formatted)
+        return '\n\n'.join(formatted)
 
     async def _call_summary_llm(
         self,
@@ -2065,81 +1963,72 @@ This conversation may contain previous summaries (as system messages or text) an
 Based on the content above, generate the summary:
 """
         # Determine the model to use
-        model = self._clean_model_id(self.valves.summary_model) or self._clean_model_id(
-            body.get("model")
-        )
+        model = self._clean_model_id(self.valves.summary_model) or self._clean_model_id(body.get('model'))
 
         if not model:
             await self._log(
-                "[🤖 LLM Call] ⚠️ Summary model does not exist, skipping summary generation",
-                log_type="warning",
+                '[🤖 LLM Call] ⚠️ Summary model does not exist, skipping summary generation',
+                log_type='warning',
                 event_call=__event_call__,
             )
-            return ""
+            return ''
 
-        await self._log(f"[🤖 LLM Call] Model: {model}", event_call=__event_call__)
+        await self._log(f'[🤖 LLM Call] Model: {model}', event_call=__event_call__)
 
         # Build payload
         payload = {
-            "model": model,
-            "messages": [{"role": "user", "content": summary_prompt}],
-            "stream": False,
-            "max_tokens": self.valves.max_summary_tokens,
-            "temperature": self.valves.summary_temperature,
+            'model': model,
+            'messages': [{'role': 'user', 'content': summary_prompt}],
+            'stream': False,
+            'max_tokens': self.valves.max_summary_tokens,
+            'temperature': self.valves.summary_temperature,
         }
 
         try:
             # Get user object
-            user_id = user_data.get("id") if user_data else None
+            user_id = user_data.get('id') if user_data else None
             if not user_id:
-                raise ValueError("Could not get user ID")
+                raise ValueError('Could not get user ID')
 
             # [Optimization] Get user object in a background thread to avoid blocking the event loop.
             await self._log(
-                "[Optimization] Getting user object in a background thread to avoid blocking the event loop.",
+                '[Optimization] Getting user object in a background thread to avoid blocking the event loop.',
                 event_call=__event_call__,
             )
             user = await asyncio.to_thread(Users.get_user_by_id, user_id)
 
             if not user:
-                raise ValueError(f"Could not find user: {user_id}")
+                raise ValueError(f'Could not find user: {user_id}')
 
             await self._log(
-                f"[🤖 LLM Call] User: {user.email}\n[🤖 LLM Call] Sending request...",
+                f'[🤖 LLM Call] User: {user.email}\n[🤖 LLM Call] Sending request...',
                 event_call=__event_call__,
             )
 
             # Create Request object
-            request = Request(scope={"type": "http", "app": webui_app})
+            request = Request(scope={'type': 'http', 'app': webui_app})
 
             # Call generate_chat_completion
             response = await generate_chat_completion(request, payload, user)
 
             # Handle JSONResponse (some backends return JSONResponse instead of dict)
-            if hasattr(response, "body"):
+            if hasattr(response, 'body'):
                 # It's a Response object, extract the body
                 import json as json_module
 
                 try:
-                    response = json_module.loads(response.body.decode("utf-8"))
+                    response = json_module.loads(response.body.decode('utf-8'))
                 except Exception:
-                    raise ValueError(f"Failed to parse JSONResponse body: {response}")
+                    raise ValueError(f'Failed to parse JSONResponse body: {response}')
 
-            if (
-                not response
-                or not isinstance(response, dict)
-                or "choices" not in response
-                or not response["choices"]
-            ):
-                raise ValueError(
-                    f"LLM response format incorrect or empty: {type(response).__name__}"
-                )
+            if not response or not isinstance(response, dict) or 'choices' not in response or not response['choices']:
+                raise ValueError(f'LLM response format incorrect or empty: {type(response).__name__}')
 
-            summary = response["choices"][0]["message"]["content"].strip()
+            summary = response['choices'][0]['message']['content'].strip()
 
             await self._log(
-                f"[🤖 LLM Call] ✅ Successfully received summary",
-                log_type="success",
+                f'[🤖 LLM Call] ✅ Successfully received summary',
+                log_type='success',
                 event_call=__event_call__,
             )
 
@@ -2148,10 +2037,10 @@ Based on the content above, generate the summary:
         except Exception as e:
             error_msg = str(e)
             # Handle specific error messages
-            if "Model not found" in error_msg:
+            if 'Model not found' in error_msg:
                 error_message = f"Summary model '{model}' not found."
             else:
-                error_message = f"Summary LLM Error ({model}): {error_msg}"
+                error_message = f'Summary LLM Error ({model}): {error_msg}'
             if not self.valves.summary_model:
                 error_message += (
                     "\n[Hint] You did not specify a summary_model, so the filter attempted to use the current conversation's model. "
@@ -2159,8 +2048,8 @@ Based on the content above, generate the summary:
                 )
 
             await self._log(
-                f"[🤖 LLM Call] ❌ {error_message}",
-                log_type="error",
+                f'[🤖 LLM Call] ❌ {error_message}',
+                log_type='error',
                 event_call=__event_call__,
             )
 

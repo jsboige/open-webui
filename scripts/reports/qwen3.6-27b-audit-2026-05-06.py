@@ -10,18 +10,19 @@ Targets the 9 OWUI custom models expected to reference the vLLM model:
 For each, fetches /api/v1/models/model?id=X to get the real base_model_id.
 Outputs a JSON inventory consumed by the switch script.
 """
+
 import os, sys, json, urllib.request, urllib.error
 from datetime import datetime, timezone
 from pathlib import Path
 
 TENANTS = [
-    ('myia',      'MYIA'),
-    ('epf',       'EPF'),
+    ('myia', 'MYIA'),
+    ('epf', 'EPF'),
     ('epf-genai', 'EPF_GENAI'),
-    ('ece',       'ECE'),
-    ('esg',       'ESG'),
-    ('epita',     'EPITA'),
-    ('pauwels',   'PAUWELS'),
+    ('ece', 'ECE'),
+    ('esg', 'ESG'),
+    ('epita', 'EPITA'),
+    ('pauwels', 'PAUWELS'),
 ]
 TARGET_IDS = [
     'Local.qwen3.6-35b-a3b',
@@ -35,47 +36,59 @@ TARGET_IDS = [
     'vision-expert',
 ]
 
+
 def load_env(p):
-    if not Path(p).exists(): return
+    if not Path(p).exists():
+        return
     for line in open(p, encoding='utf-8'):
         line = line.strip()
-        if not line or line.startswith('#') or '=' not in line: continue
-        k,_,v=line.partition('=')
-        os.environ.setdefault(k.strip(), v.strip().strip("'\""))
+        if not line or line.startswith('#') or '=' not in line:
+            continue
+        k, _, v = line.partition('=')
+        os.environ.setdefault(k.strip(), v.strip().strip('\'"'))
+
 
 def api(url, tok=None, method='GET', data=None, timeout=30):
-    h={'Content-Type':'application/json'}
-    if tok: h['Authorization']=f'Bearer {tok}'
-    req=urllib.request.Request(url, headers=h, method=method)
-    if data is not None: req.data=json.dumps(data).encode()
+    h = {'Content-Type': 'application/json'}
+    if tok:
+        h['Authorization'] = f'Bearer {tok}'
+    req = urllib.request.Request(url, headers=h, method=method)
+    if data is not None:
+        req.data = json.dumps(data).encode()
     try:
-        r=urllib.request.urlopen(req, timeout=timeout)
+        r = urllib.request.urlopen(req, timeout=timeout)
         return r.status, json.load(r)
     except urllib.error.HTTPError as e:
-        try: b=json.loads(e.read().decode())
-        except Exception: b={'detail':str(e)}
+        try:
+            b = json.loads(e.read().decode())
+        except Exception:
+            b = {'detail': str(e)}
         return e.code, b
 
-def signin(base,email,pwd):
-    s,b=api(f'{base}/api/v1/auths/signin', method='POST', data={'email':email,'password':pwd})
-    if s != 200: raise RuntimeError(f'auth {s}: {b}')
+
+def signin(base, email, pwd):
+    s, b = api(f'{base}/api/v1/auths/signin', method='POST', data={'email': email, 'password': pwd})
+    if s != 200:
+        raise RuntimeError(f'auth {s}: {b}')
     return b['token']
+
 
 def main():
     load_env(Path(__file__).parent.parent.parent / '.env')
     out = {'generated_at': datetime.now(timezone.utc).isoformat(), 'tenants': []}
     for tid, prefix in TENANTS:
-        base  = os.environ.get(f'{prefix}_URL','').rstrip('/')
-        email = os.environ.get(f'{prefix}_EMAIL','')
-        pwd   = os.environ.get(f'{prefix}_PASSWORD','')
+        base = os.environ.get(f'{prefix}_URL', '').rstrip('/')
+        email = os.environ.get(f'{prefix}_EMAIL', '')
+        pwd = os.environ.get(f'{prefix}_PASSWORD', '')
         rec = {'tenant': tid, 'models': {}}
-        sys.stderr.write(f'[{tid}] '); sys.stderr.flush()
+        sys.stderr.write(f'[{tid}] ')
+        sys.stderr.flush()
         try:
             tok = signin(base, email, pwd)
             for mid in TARGET_IDS:
                 s, b = api(f'{base}/api/v1/models/model?id={mid}', tok)
                 if s == 200 and isinstance(b, dict) and b.get('id'):
-                    desc = ((b.get('meta') or {}).get('description') or '')
+                    desc = (b.get('meta') or {}).get('description') or ''
                     rec['models'][mid] = {
                         'present': True,
                         'base_model_id': b.get('base_model_id'),
@@ -93,6 +106,7 @@ def main():
         sys.stderr.write('\n')
         out['tenants'].append(rec)
     print(json.dumps(out, indent=2, ensure_ascii=False))
+
 
 if __name__ == '__main__':
     main()

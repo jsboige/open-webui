@@ -24,9 +24,7 @@ from pydantic import BaseModel, Field
 from open_webui.utils.chat import generate_chat_completion
 from open_webui.models.users import Users
 
-logging.basicConfig(
-    level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s"
-)
+logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
 logger = logging.getLogger(__name__)
 
 SYSTEM_PROMPT_MINDMAP_ASSISTANT = """
@@ -773,43 +771,43 @@ class Action:
     class Valves(BaseModel):
         SHOW_STATUS: bool = Field(
             default=True,
-            description="Whether to show action status updates in the chat interface.",
+            description='Whether to show action status updates in the chat interface.',
         )
         MODEL_ID: str = Field(
-            default="",
+            default='',
             description="Built-in LLM model ID for text analysis. If empty, uses the current conversation's model.",
         )
         MIN_TEXT_LENGTH: int = Field(
             default=100,
-            description="Minimum text length (character count) required for mind map analysis.",
+            description='Minimum text length (character count) required for mind map analysis.',
         )
         CLEAR_PREVIOUS_HTML: bool = Field(
             default=False,
-            description="Whether to force clear previous plugin results (if True, overwrites instead of merging).",
+            description='Whether to force clear previous plugin results (if True, overwrites instead of merging).',
         )
         MESSAGE_COUNT: int = Field(
             default=1,
-            description="Number of recent messages to use for generation. Set to 1 for just the last message, or higher for more context.",
+            description='Number of recent messages to use for generation. Set to 1 for just the last message, or higher for more context.',
         )
         OUTPUT_MODE: str = Field(
-            default="html",
+            default='html',
             description="Output mode: 'html' for interactive HTML (default), or 'image' to embed as Markdown image.",
         )
         SHOW_DEBUG_LOG: bool = Field(
             default=False,
-            description="Whether to print debug logs in the browser console.",
+            description='Whether to print debug logs in the browser console.',
         )
 
     def __init__(self):
         self.valves = self.Valves()
         self.weekday_map = {
-            "Monday": "Monday",
-            "Tuesday": "Tuesday",
-            "Wednesday": "Wednesday",
-            "Thursday": "Thursday",
-            "Friday": "Friday",
-            "Saturday": "Saturday",
-            "Sunday": "Sunday",
+            'Monday': 'Monday',
+            'Tuesday': 'Tuesday',
+            'Wednesday': 'Wednesday',
+            'Thursday': 'Thursday',
+            'Friday': 'Friday',
+            'Saturday': 'Saturday',
+            'Sunday': 'Sunday',
         }
 
     async def _get_user_context(
@@ -825,9 +823,9 @@ class Action:
         else:
             user_data = {}
 
-        user_id = user_data.get("id", "unknown_user")
-        user_name = user_data.get("name", "User")
-        user_language = user_data.get("language", "en-US")
+        user_id = user_data.get('id', 'unknown_user')
+        user_name = user_data.get('name', 'User')
+        user_language = user_data.get('language', 'en-US')
 
         if __event_call__:
             try:
@@ -839,80 +837,72 @@ class Action:
                         'en-US'
                     );
                 """
-                frontend_lang = await __event_call__(
-                    {"type": "execute", "data": {"code": js_code}}
-                )
+                frontend_lang = await __event_call__({'type': 'execute', 'data': {'code': js_code}})
                 if frontend_lang and isinstance(frontend_lang, str):
                     user_language = frontend_lang
             except Exception as e:
-                logger.warning(f"Failed to retrieve frontend language: {e}")
+                logger.warning(f'Failed to retrieve frontend language: {e}')
 
         return {
-            "user_id": user_id,
-            "user_name": user_name,
-            "user_language": user_language,
+            'user_id': user_id,
+            'user_name': user_name,
+            'user_language': user_language,
         }
 
-    def _get_chat_context(
-        self, body: dict, __metadata__: Optional[dict] = None
-    ) -> Dict[str, str]:
+    def _get_chat_context(self, body: dict, __metadata__: Optional[dict] = None) -> Dict[str, str]:
         """
         Unified extraction of chat context information (chat_id, message_id).
         Prioritizes extraction from body, then metadata.
         """
-        chat_id = ""
-        message_id = ""
+        chat_id = ''
+        message_id = ''
 
         # 1. Try to get from body
         if isinstance(body, dict):
-            chat_id = body.get("chat_id", "")
-            message_id = body.get("id", "")  # message_id is usually 'id' in body
+            chat_id = body.get('chat_id', '')
+            message_id = body.get('id', '')  # message_id is usually 'id' in body
 
             # Check body.metadata as fallback
             if not chat_id or not message_id:
-                body_metadata = body.get("metadata", {})
+                body_metadata = body.get('metadata', {})
                 if isinstance(body_metadata, dict):
                     if not chat_id:
-                        chat_id = body_metadata.get("chat_id", "")
+                        chat_id = body_metadata.get('chat_id', '')
                     if not message_id:
-                        message_id = body_metadata.get("message_id", "")
+                        message_id = body_metadata.get('message_id', '')
 
         # 2. Try to get from __metadata__ (as supplement)
         if __metadata__ and isinstance(__metadata__, dict):
             if not chat_id:
-                chat_id = __metadata__.get("chat_id", "")
+                chat_id = __metadata__.get('chat_id', '')
             if not message_id:
-                message_id = __metadata__.get("message_id", "")
+                message_id = __metadata__.get('message_id', '')
 
         return {
-            "chat_id": str(chat_id).strip(),
-            "message_id": str(message_id).strip(),
+            'chat_id': str(chat_id).strip(),
+            'message_id': str(message_id).strip(),
         }
 
     def _extract_markdown_syntax(self, llm_output: str) -> str:
-        match = re.search(r"```markdown\s*(.*?)\s*```", llm_output, re.DOTALL)
+        match = re.search(r'```markdown\s*(.*?)\s*```', llm_output, re.DOTALL)
         if match:
             extracted_content = match.group(1).strip()
         else:
             logger.warning(
-                "LLM output did not strictly follow the expected Markdown format, treating the entire output as summary."
+                'LLM output did not strictly follow the expected Markdown format, treating the entire output as summary.'
             )
             extracted_content = llm_output.strip()
-        return extracted_content.replace("</script>", "<\\/script>")
+        return extracted_content.replace('</script>', '<\\/script>')
 
     async def _emit_status(self, emitter, description: str, done: bool = False):
         """Emits a status update event."""
         if self.valves.SHOW_STATUS and emitter:
-            await emitter(
-                {"type": "status", "data": {"description": description, "done": done}}
-            )
+            await emitter({'type': 'status', 'data': {'description': description, 'done': done}})
 
-    async def _emit_notification(self, emitter, content: str, ntype: str = "info"):
+    async def _emit_notification(self, emitter, content: str, ntype: str = 'info'):
         """Emits a notification event (info/success/warning/error)."""
         if emitter:
-            await emitter(
-                {"type": "notification", "data": {"type": ntype, "content": content}}
-            )
+            await emitter({'type': 'notification', 'data': {'type': ntype, 'content': content}})
 
     async def _emit_debug_log(self, emitter, title: str, data: dict):
         """Print structured debug logs in the browser console"""
@@ -928,9 +918,9 @@ class Action:
                 }})();
             """
 
-            await emitter({"type": "execute", "data": {"code": js_code}})
+            await emitter({'type': 'execute', 'data': {'code': js_code}})
         except Exception as e:
-            print(f"Error emitting debug log: {e}")
+            print(f'Error emitting debug log: {e}')
 
     async def _emit_debug_log(self, emitter, title: str, data: dict):
         """Print structured debug logs in the browser console"""
@@ -946,14 +936,14 @@ class Action:
                 }})();
             """
 
-            await emitter({"type": "execute", "data": {"code": js_code}})
+            await emitter({'type': 'execute', 'data': {'code': js_code}})
         except Exception as e:
-            print(f"Error emitting debug log: {e}")
+            print(f'Error emitting debug log: {e}')
 
     def _remove_existing_html(self, content: str) -> str:
         """Removes existing plugin-generated HTML code blocks from the content."""
-        pattern = r"```html\s*<!-- OPENWEBUI_PLUGIN_OUTPUT -->[\s\S]*?```"
-        return re.sub(pattern, "", content).strip()
+        pattern = r'```html\s*<!-- OPENWEBUI_PLUGIN_OUTPUT -->[\s\S]*?```'
+        return re.sub(pattern, '', content).strip()
 
     def _extract_text_content(self, content) -> str:
         """Extract text from message content, supporting multimodal message formats"""
@@ -963,51 +953,51 @@ class Action:
             # Multimodal message: [{"type": "text", "text": "..."}, {"type": "image_url", ...}]
             text_parts = []
             for item in content:
-                if isinstance(item, dict) and item.get("type") == "text":
-                    text_parts.append(item.get("text", ""))
+                if isinstance(item, dict) and item.get('type') == 'text':
+                    text_parts.append(item.get('text', ''))
                 elif isinstance(item, str):
                     text_parts.append(item)
-            return "\n".join(text_parts)
-        return str(content) if content else ""
+            return '\n'.join(text_parts)
+        return str(content) if content else ''
 
     def _merge_html(
         self,
         existing_html_code: str,
         new_content: str,
-        new_styles: str = "",
-        new_scripts: str = "",
-        user_language: str = "en-US",
+        new_styles: str = '',
+        new_scripts: str = '',
+        user_language: str = 'en-US',
     ) -> str:
         """
         Merges new content into an existing HTML container, or creates a new one.
         """
         if (
-            "<!-- OPENWEBUI_PLUGIN_OUTPUT -->" in existing_html_code
-            and "<!-- CONTENT_INSERTION_POINT -->" in existing_html_code
+            '<!-- OPENWEBUI_PLUGIN_OUTPUT -->' in existing_html_code
+            and '<!-- CONTENT_INSERTION_POINT -->' in existing_html_code
         ):
             base_html = existing_html_code
-            base_html = re.sub(r"^```html\s*", "", base_html)
-            base_html = re.sub(r"\s*```$", "", base_html)
+            base_html = re.sub(r'^```html\s*', '', base_html)
+            base_html = re.sub(r'\s*```$', '', base_html)
         else:
-            base_html = HTML_WRAPPER_TEMPLATE.replace("{user_language}", user_language)
+            base_html = HTML_WRAPPER_TEMPLATE.replace('{user_language}', user_language)
 
         wrapped_content = f'<div class="plugin-item">\n{new_content}\n</div>'
 
         if new_styles:
             base_html = base_html.replace(
-                "/* STYLES_INSERTION_POINT */",
-                f"{new_styles}\n/* STYLES_INSERTION_POINT */",
+                '/* STYLES_INSERTION_POINT */',
+                f'{new_styles}\n/* STYLES_INSERTION_POINT */',
             )
 
         base_html = base_html.replace(
-            "<!-- CONTENT_INSERTION_POINT -->",
-            f"{wrapped_content}\n<!-- CONTENT_INSERTION_POINT -->",
+            '<!-- CONTENT_INSERTION_POINT -->',
+            f'{wrapped_content}\n<!-- CONTENT_INSERTION_POINT -->',
         )
 
         if new_scripts:
             base_html = base_html.replace(
-                "<!-- SCRIPTS_INSERTION_POINT -->",
-                f"{new_scripts}\n<!-- SCRIPTS_INSERTION_POINT -->",
+                '<!-- SCRIPTS_INSERTION_POINT -->',
+                f'{new_scripts}\n<!-- SCRIPTS_INSERTION_POINT -->',
             )
 
         return base_html.strip()
@@ -1023,10 +1013,10 @@ class Action:
 
         # Escape the syntax for JS embedding
         syntax_escaped = (
-            markdown_syntax.replace("\\", "\\\\")
-            .replace("`", "\\`")
-            .replace("${", "\\${")
-            .replace("</script>", "<\\/script>")
+            markdown_syntax.replace('\\', '\\\\')
+            .replace('`', '\\`')
+            .replace('${', '\\${')
+            .replace('</script>', '<\\/script>')
         )
 
         return f"""
@@ -1396,42 +1386,40 @@ class Action:
         __metadata__: Optional[dict] = None,
         __request__: Optional[Request] = None,
     ) -> Optional[dict]:
-        logger.info("Action: Smart Mind Map (v0.9.2) started")
+        logger.info('Action: Smart Mind Map (v0.9.2) started')
         user_ctx = await self._get_user_context(__user__, __event_call__)
-        user_language = user_ctx["user_language"]
-        user_name = user_ctx["user_name"]
-        user_id = user_ctx["user_id"]
+        user_language = user_ctx['user_language']
+        user_name = user_ctx['user_name']
+        user_id = user_ctx['user_id']
 
         try:
-            tz_env = os.environ.get("TZ")
+            tz_env = os.environ.get('TZ')
             tzinfo = ZoneInfo(tz_env) if tz_env else None
             now_dt = datetime.now(tzinfo or timezone.utc)
-            current_date_time_str = now_dt.strftime("%B %d, %Y %H:%M:%S")
-            current_weekday_en = now_dt.strftime("%A")
-            current_weekday_zh = self.weekday_map.get(current_weekday_en, "Unknown")
-            current_year = now_dt.strftime("%Y")
-            current_timezone_str = tz_env or "UTC"
+            current_date_time_str = now_dt.strftime('%B %d, %Y %H:%M:%S')
+            current_weekday_en = now_dt.strftime('%A')
+            current_weekday_zh = self.weekday_map.get(current_weekday_en, 'Unknown')
+            current_year = now_dt.strftime('%Y')
+            current_timezone_str = tz_env or 'UTC'
         except Exception as e:
-            logger.warning(f"Failed to get timezone info: {e}, using default values.")
+            logger.warning(f'Failed to get timezone info: {e}, using default values.')
             now = datetime.now()
-            current_date_time_str = now.strftime("%B %d, %Y %H:%M:%S")
-            current_weekday_zh = "Unknown"
-            current_year = now.strftime("%Y")
-            current_timezone_str = "Unknown"
+            current_date_time_str = now.strftime('%B %d, %Y %H:%M:%S')
+            current_weekday_zh = 'Unknown'
+            current_year = now.strftime('%Y')
+            current_timezone_str = 'Unknown'
 
         await self._emit_notification(
             __event_emitter__,
-            "Smart Mind Map is starting, generating mind map for you...",
-            "info",
+            'Smart Mind Map is starting, generating mind map for you...',
+            'info',
         )
 
-        messages = body.get("messages")
+        messages = body.get('messages')
         if not messages or not isinstance(messages, list):
-            error_message = "Unable to retrieve valid user message content."
-            await self._emit_notification(__event_emitter__, error_message, "error")
-            return {
-                "messages": [{"role": "assistant", "content": f"❌ {error_message}"}]
-            }
+            error_message = 'Unable to retrieve valid user message content.'
+            await self._emit_notification(__event_emitter__, error_message, 'error')
+            return {'messages': [{'role': 'assistant', 'content': f'❌ {error_message}'}]}
 
         # Get last N messages based on MESSAGE_COUNT
         message_count = min(self.valves.MESSAGE_COUNT, len(messages))
@@ -1440,27 +1428,21 @@ class Action:
         # Aggregate content from selected messages with labels
         aggregated_parts = []
         for i, msg in enumerate(recent_messages, 1):
-            text_content = self._extract_text_content(msg.get("content"))
+            text_content = self._extract_text_content(msg.get('content'))
             if text_content:
-                role = msg.get("role", "unknown")
-                role_label = (
-                    "User"
-                    if role == "user"
-                    else "Assistant" if role == "assistant" else role
-                )
-                aggregated_parts.append(f"{text_content}")
+                role = msg.get('role', 'unknown')
+                role_label = 'User' if role == 'user' else 'Assistant' if role == 'assistant' else role
+                aggregated_parts.append(f'{text_content}')
 
         if not aggregated_parts:
-            error_message = "Unable to retrieve valid user message content."
-            await self._emit_notification(__event_emitter__, error_message, "error")
-            return {
-                "messages": [{"role": "assistant", "content": f"❌ {error_message}"}]
-            }
+            error_message = 'Unable to retrieve valid user message content.'
+            await self._emit_notification(__event_emitter__, error_message, 'error')
+            return {'messages': [{'role': 'assistant', 'content': f'❌ {error_message}'}]}
 
-        original_content = "\n\n---\n\n".join(aggregated_parts)
+        original_content = '\n\n---\n\n'.join(aggregated_parts)
 
-        parts = re.split(r"```html.*?```", original_content, flags=re.DOTALL)
-        long_text_content = ""
+        parts = re.split(r'```html.*?```', original_content, flags=re.DOTALL)
+        long_text_content = ''
         if parts:
             for part in reversed(parts):
                 if part.strip():
@@ -1471,24 +1453,18 @@ class Action:
             long_text_content = original_content.strip()
 
         if len(long_text_content) < self.valves.MIN_TEXT_LENGTH:
-            short_text_message = f"Text content is too short ({len(long_text_content)} characters), unable to perform effective analysis. Please provide at least {self.valves.MIN_TEXT_LENGTH} characters of text."
-            await self._emit_notification(
-                __event_emitter__, short_text_message, "warning"
-            )
-            return {
-                "messages": [
-                    {"role": "assistant", "content": f"⚠️ {short_text_message}"}
-                ]
-            }
+            short_text_message = f'Text content is too short ({len(long_text_content)} characters), unable to perform effective analysis. Please provide at least {self.valves.MIN_TEXT_LENGTH} characters of text.'
+            await self._emit_notification(__event_emitter__, short_text_message, 'warning')
+            return {'messages': [{'role': 'assistant', 'content': f'⚠️ {short_text_message}'}]}
 
         await self._emit_status(
             __event_emitter__,
-            "Smart Mind Map: Analyzing text structure in depth...",
+            'Smart Mind Map: Analyzing text structure in depth...',
             False,
         )
 
         try:
-            unique_id = f"id_{int(time.time() * 1000)}"
+            unique_id = f'id_{int(time.time() * 1000)}'
 
             formatted_user_prompt = USER_PROMPT_GENERATE_MINDMAP.format(
                 user_name=user_name,
@@ -1502,52 +1478,44 @@ class Action:
             # Determine model to use
             target_model = self.valves.MODEL_ID
             if not target_model:
-                target_model = body.get("model")
+                target_model = body.get('model')
 
             llm_payload = {
-                "model": target_model,
-                "messages": [
-                    {"role": "system", "content": SYSTEM_PROMPT_MINDMAP_ASSISTANT},
-                    {"role": "user", "content": formatted_user_prompt},
+                'model': target_model,
+                'messages': [
+                    {'role': 'system', 'content': SYSTEM_PROMPT_MINDMAP_ASSISTANT},
+                    {'role': 'user', 'content': formatted_user_prompt},
                 ],
-                "temperature": 0.5,
-                "stream": False,
+                'temperature': 0.5,
+                'stream': False,
             }
             user_obj = Users.get_user_by_id(user_id)
             if not user_obj:
-                raise ValueError(f"Unable to get user object, user ID: {user_id}")
+                raise ValueError(f'Unable to get user object, user ID: {user_id}')
 
-            llm_response = await generate_chat_completion(
-                __request__, llm_payload, user_obj
-            )
+            llm_response = await generate_chat_completion(__request__, llm_payload, user_obj)
 
-            if (
-                not llm_response
-                or "choices" not in llm_response
-                or not llm_response["choices"]
-            ):
-                raise ValueError("LLM response format is incorrect or empty.")
+            if not llm_response or 'choices' not in llm_response or not llm_response['choices']:
+                raise ValueError('LLM response format is incorrect or empty.')
 
-            assistant_response_content = llm_response["choices"][0]["message"][
-                "content"
-            ]
+            assistant_response_content = llm_response['choices'][0]['message']['content']
             markdown_syntax = self._extract_markdown_syntax(assistant_response_content)
 
             # Prepare content components
             content_html = (
-                CONTENT_TEMPLATE_MINDMAP.replace("{unique_id}", unique_id)
-                .replace("{user_name}", user_name)
-                .replace("{current_date_time_str}", current_date_time_str)
-                .replace("{current_year}", current_year)
-                .replace("{markdown_syntax}", markdown_syntax)
+                CONTENT_TEMPLATE_MINDMAP.replace('{unique_id}', unique_id)
+                .replace('{user_name}', user_name)
+                .replace('{current_date_time_str}', current_date_time_str)
+                .replace('{current_year}', current_year)
+                .replace('{markdown_syntax}', markdown_syntax)
             )
 
-            script_html = SCRIPT_TEMPLATE_MINDMAP.replace("{unique_id}", unique_id)
+            script_html = SCRIPT_TEMPLATE_MINDMAP.replace('{unique_id}', unique_id)
 
             # Extract existing HTML if any
-            existing_html_block = ""
+            existing_html_block = ''
             match = re.search(
-                r"```html\s*(<!-- OPENWEBUI_PLUGIN_OUTPUT -->[\s\S]*?)```",
+                r'```html\s*(<!-- OPENWEBUI_PLUGIN_OUTPUT -->[\s\S]*?)```',
                 long_text_content,
             )
             if match:
@@ -1555,9 +1523,7 @@ class Action:
 
             if self.valves.CLEAR_PREVIOUS_HTML:
                 long_text_content = self._remove_existing_html(long_text_content)
-                final_html = self._merge_html(
-                    "", content_html, CSS_TEMPLATE_MINDMAP, script_html, user_language
-                )
+                final_html = self._merge_html('', content_html, CSS_TEMPLATE_MINDMAP, script_html, user_language)
             else:
                 # If we found existing HTML, we remove the old block from text and merge into it
                 if existing_html_block:
@@ -1571,7 +1537,7 @@ class Action:
                     )
                 else:
                     final_html = self._merge_html(
-                        "",
+                        '',
                         content_html,
                         CSS_TEMPLATE_MINDMAP,
                         script_html,
@@ -1579,15 +1545,15 @@ class Action:
                     )
 
             # Check output mode
-            if self.valves.OUTPUT_MODE == "image":
+            if self.valves.OUTPUT_MODE == 'image':
                 # Image mode: use JavaScript to render and embed as Markdown image
                 chat_ctx = self._get_chat_context(body, __metadata__)
-                chat_id = chat_ctx["chat_id"]
-                message_id = chat_ctx["message_id"]
+                chat_id = chat_ctx['chat_id']
+                message_id = chat_ctx['message_id']
 
                 await self._emit_status(
                     __event_emitter__,
-                    "Smart Mind Map: Rendering image...",
+                    'Smart Mind Map: Rendering image...',
                     False,
                 )
 
@@ -1601,51 +1567,43 @@ class Action:
 
                     await __event_call__(
                         {
-                            "type": "execute",
-                            "data": {"code": js_code},
+                            'type': 'execute',
+                            'data': {'code': js_code},
                         }
                     )
 
-                await self._emit_status(
-                    __event_emitter__, "Smart Mind Map: Image generated!", True
-                )
+                await self._emit_status(__event_emitter__, 'Smart Mind Map: Image generated!', True)
                 await self._emit_notification(
                     __event_emitter__,
-                    f"Mind map image has been generated, {user_name}!",
-                    "success",
+                    f'Mind map image has been generated, {user_name}!',
+                    'success',
                 )
-                logger.info("Action: Smart Mind Map (v0.9.1) completed in image mode")
+                logger.info('Action: Smart Mind Map (v0.9.1) completed in image mode')
                 return body
 
             # HTML mode (default): embed as HTML block
-            html_embed_tag = f"```html\n{final_html}\n```"
-            body["messages"][-1]["content"] = f"{long_text_content}\n\n{html_embed_tag}"
+            html_embed_tag = f'```html\n{final_html}\n```'
+            body['messages'][-1]['content'] = f'{long_text_content}\n\n{html_embed_tag}'
 
-            await self._emit_status(
-                __event_emitter__, "Smart Mind Map: Drawing completed!", True
-            )
+            await self._emit_status(__event_emitter__, 'Smart Mind Map: Drawing completed!', True)
             await self._emit_notification(
                 __event_emitter__,
-                f"Mind map has been generated, {user_name}!",
-                "success",
+                f'Mind map has been generated, {user_name}!',
+                'success',
             )
-            logger.info("Action: Smart Mind Map (v0.9.1) completed in HTML mode")
+            logger.info('Action: Smart Mind Map (v0.9.1) completed in HTML mode')
 
         except Exception as e:
-            error_message = f"Smart Mind Map processing failed: {str(e)}"
-            logger.error(f"Smart Mind Map error: {error_message}", exc_info=True)
-            user_facing_error = f"Sorry, Smart Mind Map encountered an error during processing: {str(e)}.\nPlease check the Open WebUI backend logs for more details."
-            body["messages"][-1][
-                "content"
-            ] = f"{long_text_content}\n\n❌ **Error:** {user_facing_error}"
+            error_message = f'Smart Mind Map processing failed: {str(e)}'
+            logger.error(f'Smart Mind Map error: {error_message}', exc_info=True)
+            user_facing_error = f'Sorry, Smart Mind Map encountered an error during processing: {str(e)}.\nPlease check the Open WebUI backend logs for more details.'
+            body['messages'][-1]['content'] = f'{long_text_content}\n\n❌ **Error:** {user_facing_error}'
 
-            await self._emit_status(
-                __event_emitter__, "Smart Mind Map: Processing failed.", True
-            )
+            await self._emit_status(__event_emitter__, 'Smart Mind Map: Processing failed.', True)
             await self._emit_notification(
                 __event_emitter__,
-                f"Smart Mind Map generation failed, {user_name}!",
-                "error",
+                f'Smart Mind Map generation failed, {user_name}!',
+                'error',
             )
 
         return body

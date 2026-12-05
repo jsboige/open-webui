@@ -40,8 +40,8 @@ try:
     from dotenv import load_dotenv
 
     for env_path in [
-        Path("/config/.env"),
-        Path(__file__).resolve().parent.parent.parent / ".env",
+        Path('/config/.env'),
+        Path(__file__).resolve().parent.parent.parent / '.env',
     ]:
         if env_path.exists():
             load_dotenv(env_path)
@@ -51,42 +51,39 @@ except ImportError:
 
 # --- Configuration ---
 
-WEBUI_URL = os.environ.get("WEBUI_URL", os.environ.get("MYIA_URL", ""))
-BOT_EMAIL = os.environ.get("BOT_EMAIL", os.environ.get("MYIA_EMAIL", ""))
-BOT_PASSWORD = os.environ.get("BOT_PASSWORD", os.environ.get("MYIA_PASSWORD", ""))
+WEBUI_URL = os.environ.get('WEBUI_URL', os.environ.get('MYIA_URL', ''))
+BOT_EMAIL = os.environ.get('BOT_EMAIL', os.environ.get('MYIA_EMAIL', ''))
+BOT_PASSWORD = os.environ.get('BOT_PASSWORD', os.environ.get('MYIA_PASSWORD', ''))
 
 # Bot behavior
-BOT_NAME = os.environ.get("BOT_NAME", "Assistant MyIA")
-BOT_TRIGGER = os.environ.get("BOT_TRIGGER", "")  # Keyword trigger (empty = respond to all)
-BOT_CHANNELS = os.environ.get("BOT_CHANNELS", "")  # Comma-separated channel names (empty = all)
-BOT_MODEL = os.environ.get("BOT_MODEL", "Local.qwen3.6-35b-a3b-fast")
-BOT_KB_COLLECTIONS = os.environ.get(
-    "BOT_KB_COLLECTIONS", ""
-)  # Comma-separated KB collection names for RAG
-BOT_RAG_TOP_K = int(os.environ.get("BOT_RAG_TOP_K", "5"))
+BOT_NAME = os.environ.get('BOT_NAME', 'Assistant MyIA')
+BOT_TRIGGER = os.environ.get('BOT_TRIGGER', '')  # Keyword trigger (empty = respond to all)
+BOT_CHANNELS = os.environ.get('BOT_CHANNELS', '')  # Comma-separated channel names (empty = all)
+BOT_MODEL = os.environ.get('BOT_MODEL', 'Local.qwen3.6-35b-a3b-fast')
+BOT_KB_COLLECTIONS = os.environ.get('BOT_KB_COLLECTIONS', '')  # Comma-separated KB collection names for RAG
+BOT_RAG_TOP_K = int(os.environ.get('BOT_RAG_TOP_K', '5'))
 IGNORE_OWN_MESSAGES = True
-RECONNECT_DELAY = int(os.environ.get("RECONNECT_DELAY", "5"))
-RECONNECT_MAX_DELAY = int(os.environ.get("RECONNECT_MAX_DELAY", "60"))
+RECONNECT_DELAY = int(os.environ.get('RECONNECT_DELAY', '5'))
+RECONNECT_MAX_DELAY = int(os.environ.get('RECONNECT_MAX_DELAY', '60'))
 
 # Logging
-LOG_LEVEL = os.environ.get("LOG_LEVEL", "INFO").upper()
+LOG_LEVEL = os.environ.get('LOG_LEVEL', 'INFO').upper()
 logging.basicConfig(
     level=getattr(logging, LOG_LEVEL, logging.INFO),
-    format="%(asctime)s [%(levelname)s] %(message)s",
-    datefmt="%Y-%m-%d %H:%M:%S",
+    format='%(asctime)s [%(levelname)s] %(message)s',
+    datefmt='%Y-%m-%d %H:%M:%S',
 )
-log = logging.getLogger("channel-bot")
+log = logging.getLogger('channel-bot')
 
 # --- Mention parsing ---
 
-MENTION_RE = re.compile(r"<@([A-Z]):([^|>]+)(?:\|([^>]+))?>")
+MENTION_RE = re.compile(r'<@([A-Z]):([^|>]+)(?:\|([^>]+))?>')
 
 
 def extract_mentions(content: str) -> list[dict]:
     """Extract @mentions from message content."""
     return [
-        {"type": m.group(1), "id": m.group(2), "label": m.group(3) or m.group(2)}
-        for m in MENTION_RE.finditer(content)
+        {'type': m.group(1), 'id': m.group(2), 'label': m.group(3) or m.group(2)} for m in MENTION_RE.finditer(content)
     ]
 
 
@@ -102,10 +99,10 @@ class OWUIClient:
     """REST API client for Open WebUI."""
 
     def __init__(self, base_url: str):
-        self.base_url = base_url.rstrip("/")
-        self.token: str = ""
-        self.user_id: str = ""
-        self.user_name: str = ""
+        self.base_url = base_url.rstrip('/')
+        self.token: str = ''
+        self.user_id: str = ''
+        self.user_name: str = ''
         self.session: aiohttp.ClientSession | None = None
 
     async def login(self, email: str, password: str) -> bool:
@@ -116,93 +113,91 @@ class OWUIClient:
             timeout=timeout,
         )
         async with self.session.post(
-            f"{self.base_url}/api/v1/auths/signin",
-            json={"email": email, "password": password},
+            f'{self.base_url}/api/v1/auths/signin',
+            json={'email': email, 'password': password},
         ) as resp:
             if resp.status == 200:
                 data = await resp.json()
-                self.token = data.get("token", "")
-                self.user_id = data.get("id", "")
-                self.user_name = data.get("name", "")
+                self.token = data.get('token', '')
+                self.user_id = data.get('id', '')
+                self.user_name = data.get('name', '')
                 return True
             text = await resp.text()
-            log.error("Login failed: %s - %s", resp.status, text[:200])
+            log.error('Login failed: %s - %s', resp.status, text[:200])
             return False
 
     @property
     def headers(self) -> dict:
-        return {"Authorization": f"Bearer {self.token}"}
+        return {'Authorization': f'Bearer {self.token}'}
 
     async def get_channels(self) -> list[dict]:
         """List all accessible channels."""
         async with self.session.get(
-            f"{self.base_url}/api/v1/channels/",
+            f'{self.base_url}/api/v1/channels/',
             headers=self.headers,
         ) as resp:
             if resp.status == 200:
                 return await resp.json()
             return []
 
-    async def post_message(
-        self, channel_id: str, content: str, parent_id: str | None = None
-    ) -> dict | None:
+    async def post_message(self, channel_id: str, content: str, parent_id: str | None = None) -> dict | None:
         """Post a message to a channel (or reply in a thread)."""
-        payload = {"content": content}
+        payload = {'content': content}
         if parent_id:
-            payload["parent_id"] = parent_id
+            payload['parent_id'] = parent_id
 
         async with self.session.post(
-            f"{self.base_url}/api/v1/channels/{channel_id}/messages/post",
+            f'{self.base_url}/api/v1/channels/{channel_id}/messages/post',
             headers=self.headers,
             json=payload,
         ) as resp:
             if resp.status == 200:
                 return await resp.json()
             text = await resp.text()
-            log.error("Post message failed: %s - %s", resp.status, text[:200])
+            log.error('Post message failed: %s - %s', resp.status, text[:200])
             return None
 
     async def send_typing(self, sio_client, channel_id: str) -> None:
         """Send typing indicator via Socket.IO (fire-and-forget)."""
         try:
-            asyncio.create_task(sio_client.emit(
-                "events:channel",
-                {
-                    "channel_id": channel_id,
-                    "data": {"type": "typing", "data": {"typing": True}},
-                },
-            ))
+            asyncio.create_task(
+                sio_client.emit(
+                    'events:channel',
+                    {
+                        'channel_id': channel_id,
+                        'data': {'type': 'typing', 'data': {'typing': True}},
+                    },
+                )
+            )
         except Exception:
             pass  # Non-critical
 
-    async def chat_completion(
-        self, model: str, messages: list[dict], stream: bool = False
-    ) -> str:
+    async def chat_completion(self, model: str, messages: list[dict], stream: bool = False) -> str:
         """Call OWUI's OpenAI-compatible chat completion API."""
         try:
-            log.debug("Calling chat completion with model %s...", model)
+            log.debug('Calling chat completion with model %s...', model)
             async with self.session.post(
-                f"{self.base_url}/api/chat/completions",
+                f'{self.base_url}/api/chat/completions',
                 headers=self.headers,
-                json={"model": model, "messages": messages, "stream": stream},
+                json={'model': model, 'messages': messages, 'stream': stream},
             ) as resp:
                 if resp.status == 200:
                     data = await resp.json()
-                    choices = data.get("choices", [])
+                    choices = data.get('choices', [])
                     if choices:
-                        content = choices[0].get("message", {}).get("content", "")
-                        log.debug("Chat completion OK: %d chars", len(content))
+                        content = choices[0].get('message', {}).get('content', '')
+                        log.debug('Chat completion OK: %d chars', len(content))
                         return content
                 else:
                     text = await resp.text()
-                    log.error("Chat completion failed: %s - %s", resp.status, text[:200])
-                return ""
+                    log.error('Chat completion failed: %s - %s', resp.status, text[:200])
+                return ''
         except asyncio.TimeoutError:
-            log.error("Chat completion timed out for model %s", model)
-            return ""
+            log.error('Chat completion timed out for model %s', model)
+            return ''
         except Exception:
-            log.exception("Chat completion error")
-            return ""
+            log.exception('Chat completion error')
+            return ''
 
     async def query_rag(
         self,
@@ -212,13 +207,13 @@ class OWUIClient:
     ) -> list[dict]:
         """Query knowledge bases via OWUI RAG API."""
         async with self.session.post(
-            f"{self.base_url}/api/v1/retrieval/query/collection",
+            f'{self.base_url}/api/v1/retrieval/query/collection',
             headers=self.headers,
             json={
-                "collection_names": collection_names,
-                "query": query,
-                "k": top_k,
-                "hybrid": True,
+                'collection_names': collection_names,
+                'query': query,
+                'k': top_k,
+                'hybrid': True,
             },
         ) as resp:
             if resp.status == 200:
@@ -228,7 +223,7 @@ class OWUIClient:
                 return data
             else:
                 text = await resp.text()
-                log.error("RAG query failed: %s - %s", resp.status, text[:200])
+                log.error('RAG query failed: %s - %s', resp.status, text[:200])
                 return []
 
     async def close(self):
@@ -252,17 +247,17 @@ class ChannelBot:
     def _setup_handlers(self):
         @self.sio.event
         async def connect():
-            log.info("Socket.IO connected")
+            log.info('Socket.IO connected')
 
         @self.sio.event
         async def connect_error(data):
-            log.error("Socket.IO connect error: %s", data)
+            log.error('Socket.IO connect error: %s', data)
 
         @self.sio.event
         async def disconnect():
-            log.warning("Socket.IO disconnected")
+            log.warning('Socket.IO disconnected')
 
-        @self.sio.on("events:channel")
+        @self.sio.on('events:channel')
         async def on_channel_event(data):
             await self._handle_event(data)
 
@@ -273,54 +268,56 @@ class ChannelBot:
         Socket.IO event loop (which would prevent receiving further events
         and could cause heartbeat timeouts).
         """
-        event_type = data.get("data", {}).get("type", "")
-        event_data = data.get("data", {}).get("data", {})
-        channel_id = data.get("channel_id", "")
-        user = data.get("user", {})
+        event_type = data.get('data', {}).get('type', '')
+        event_data = data.get('data', {}).get('data', {})
+        channel_id = data.get('channel_id', '')
+        user = data.get('user', {})
 
-        if event_type != "message":
+        if event_type != 'message':
             return
         if not isinstance(event_data, dict):
             return
-        if IGNORE_OWN_MESSAGES and user.get("id") == self.client.user_id:
+        if IGNORE_OWN_MESSAGES and user.get('id') == self.client.user_id:
             return
 
         # Skip model auto-responses (from @mention mechanism)
-        meta = event_data.get("meta") or {}
-        if meta.get("model_id"):
+        meta = event_data.get('meta') or {}
+        if meta.get('model_id'):
             return
 
         if self.allowed_channels and channel_id not in self.allowed_channels:
             return
 
-        content = event_data.get("content", "")
-        message_id = event_data.get("id", "")
-        parent_id = event_data.get("parent_id")
-        sender_name = user.get("name", "unknown")
+        content = event_data.get('content', '')
+        message_id = event_data.get('id', '')
+        parent_id = event_data.get('parent_id')
+        sender_name = user.get('name', 'unknown')
 
         if BOT_TRIGGER and BOT_TRIGGER.lower() not in content.lower():
             return
 
-        log.info("Message from %s in %s: %s", sender_name, channel_id[:8], content[:80])
+        log.info('Message from %s in %s: %s', sender_name, channel_id[:8], content[:80])
 
         # Process in a background task to not block the Socket.IO event loop
-        asyncio.create_task(self._process_message(
-            channel_id=channel_id,
-            message_id=message_id,
-            parent_id=parent_id,
-            content=content,
-            sender_name=sender_name,
-            sender_id=user.get("id", ""),
-            mentions=extract_mentions(content),
-            raw=event_data,
-        ))
+        asyncio.create_task(
+            self._process_message(
+                channel_id=channel_id,
+                message_id=message_id,
+                parent_id=parent_id,
+                content=content,
+                sender_name=sender_name,
+                sender_id=user.get('id', ''),
+                mentions=extract_mentions(content),
+                raw=event_data,
+            )
+        )
 
     async def _process_message(self, **kwargs):
         """Wrapper for on_message that catches exceptions."""
         try:
             await self.on_message(**kwargs)
         except Exception:
-            log.exception("Error in on_message handler")
+            log.exception('Error in on_message handler')
 
     async def on_message(
         self,
@@ -335,7 +332,7 @@ class ChannelBot:
     ):
         """Override this method. Default: echo bot."""
         clean = strip_mentions(content)
-        response = f"> {clean}\n\nMessage received! (echo from {BOT_NAME})"
+        response = f'> {clean}\n\nMessage received! (echo from {BOT_NAME})'
         reply_parent = parent_id or message_id
         await self.client.post_message(channel_id, response, parent_id=reply_parent)
 
@@ -344,46 +341,44 @@ class ChannelBot:
         try:
             await self.sio.connect(
                 WEBUI_URL,
-                socketio_path="/ws/socket.io",
-                transports=["websocket"],
-                auth={"token": self.client.token},
+                socketio_path='/ws/socket.io',
+                transports=['websocket'],
+                auth={'token': self.client.token},
                 wait_timeout=10,
             )
             response = await self.sio.call(
-                "user-join",
-                {"auth": {"token": self.client.token}},
+                'user-join',
+                {'auth': {'token': self.client.token}},
                 timeout=10,
             )
-            log.info("Joined as: %s", response)
+            log.info('Joined as: %s', response)
             return True
         except Exception as e:
-            log.error("Connection failed: %s", e)
+            log.error('Connection failed: %s', e)
             return False
 
     async def start(self):
         """Connect and start listening with automatic reconnection."""
         if not await self.client.login(BOT_EMAIL, BOT_PASSWORD):
-            log.error("Cannot start bot: login failed")
+            log.error('Cannot start bot: login failed')
             return
 
-        log.info(
-            "Logged in as %s (%s)", self.client.user_name, self.client.user_id[:8]
-        )
+        log.info('Logged in as %s (%s)', self.client.user_name, self.client.user_id[:8])
 
         # Resolve allowed channels
         if BOT_CHANNELS:
             channels = await self.client.get_channels()
-            channel_names = [n.strip().lower() for n in BOT_CHANNELS.split(",")]
+            channel_names = [n.strip().lower() for n in BOT_CHANNELS.split(',')]
             for ch in channels:
-                if ch.get("name", "").lower() in channel_names:
-                    self.allowed_channels.add(ch["id"])
+                if ch.get('name', '').lower() in channel_names:
+                    self.allowed_channels.add(ch['id'])
             log.info(
-                "Listening on %d channel(s): %s",
+                'Listening on %d channel(s): %s',
                 len(self.allowed_channels),
-                ", ".join(channel_names),
+                ', '.join(channel_names),
             )
         else:
-            log.info("Listening on ALL channels")
+            log.info('Listening on ALL channels')
 
         # Connect with exponential backoff reconnection
         delay = RECONNECT_DELAY
@@ -395,8 +390,8 @@ class ChannelBot:
                     await asyncio.sleep(1)
                 if not self._running:
                     break
-                log.warning("Connection lost")
-            log.info("Reconnecting in %ds...", delay)
+                log.warning('Connection lost')
+            log.info('Reconnecting in %ds...', delay)
             await asyncio.sleep(delay)
             delay = min(delay * 2, RECONNECT_MAX_DELAY)
 
@@ -419,15 +414,9 @@ class FAQBot(ChannelBot):
 
     def __init__(self, client: OWUIClient):
         super().__init__(client)
-        self.kb_collections = [
-            c.strip()
-            for c in BOT_KB_COLLECTIONS.split(",")
-            if c.strip()
-        ]
+        self.kb_collections = [c.strip() for c in BOT_KB_COLLECTIONS.split(',') if c.strip()]
 
-    async def on_message(
-        self, channel_id, message_id, parent_id, content, sender_name, sender_id, mentions, raw
-    ):
+    async def on_message(self, channel_id, message_id, parent_id, content, sender_name, sender_id, mentions, raw):
         clean = strip_mentions(content)
 
         # Skip very short messages
@@ -436,21 +425,33 @@ class FAQBot(ChannelBot):
 
         # Only respond to questions (contains ? or question words)
         question_indicators = [
-            "?", "comment", "pourquoi", "quand", "quel", "est-ce",
-            "how", "what", "why", "when", "where", "which", "aide", "help",
+            '?',
+            'comment',
+            'pourquoi',
+            'quand',
+            'quel',
+            'est-ce',
+            'how',
+            'what',
+            'why',
+            'when',
+            'where',
+            'which',
+            'aide',
+            'help',
         ]
         if not any(q in clean.lower() for q in question_indicators):
             return
 
-        log.info("Answering question from %s: %s", sender_name, clean[:60])
+        log.info('Answering question from %s: %s', sender_name, clean[:60])
 
         # Send typing indicator (fire-and-forget, skip if it fails)
-        log.info("Sending typing indicator...")
+        log.info('Sending typing indicator...')
         await self.client.send_typing(self.sio, channel_id)
-        log.info("Typing done")
+        log.info('Typing done')
 
         # Query RAG if KB collections are configured
-        rag_context = ""
+        rag_context = ''
         if self.kb_collections:
             try:
                 results = await self.client.query_rag(
@@ -461,72 +462,76 @@ class FAQBot(ChannelBot):
                 if results:
                     chunks = self._extract_chunks(results)
                     if chunks:
-                        rag_context = "\n\n---\n\n".join(chunks[:BOT_RAG_TOP_K])
-                        log.info("RAG returned %d relevant chunks", len(chunks))
+                        rag_context = '\n\n---\n\n'.join(chunks[:BOT_RAG_TOP_K])
+                        log.info('RAG returned %d relevant chunks', len(chunks))
             except Exception:
-                log.exception("RAG query failed")
+                log.exception('RAG query failed')
 
         # Build prompt with RAG context
         system_prompt = (
-            f"Tu es {BOT_NAME}, un assistant dans un channel de discussion collaboratif. "
-            "Réponds de manière concise et utile en français. "
-            "Si tu ne sais pas, dis-le honnêtement."
+            f'Tu es {BOT_NAME}, un assistant dans un channel de discussion collaboratif. '
+            'Réponds de manière concise et utile en français. '
+            'Si tu ne sais pas, dis-le honnêtement.'
         )
         if rag_context:
             system_prompt += (
-                "\n\nVoici des extraits pertinents de la base de connaissances :\n\n"
-                f"{rag_context}\n\n"
-                "Utilise ces extraits pour répondre à la question. "
-                "Cite les sources si possible."
+                '\n\nVoici des extraits pertinents de la base de connaissances :\n\n'
+                f'{rag_context}\n\n'
+                'Utilise ces extraits pour répondre à la question. '
+                'Cite les sources si possible.'
             )
 
-        log.info("Calling chat completion with model %s...", BOT_MODEL)
+        log.info('Calling chat completion with model %s...', BOT_MODEL)
         response = await self.client.chat_completion(
             model=BOT_MODEL,
             messages=[
-                {"role": "system", "content": system_prompt},
-                {"role": "user", "content": f"{sender_name}: {clean}"},
+                {'role': 'system', 'content': system_prompt},
+                {'role': 'user', 'content': f'{sender_name}: {clean}'},
             ],
         )
-        log.info("Chat completion returned: %d chars", len(response) if response else 0)
+        log.info('Chat completion returned: %d chars', len(response) if response else 0)
 
         if response:
             # Strip <think>...</think> tags from thinking models
-            response = re.sub(r"<think>.*?</think>", "", response, flags=re.DOTALL).strip()
+            response = re.sub(r'<think>.*?</think>', '', response, flags=re.DOTALL).strip()
             reply_parent = parent_id or message_id
-            log.info("Posting reply (%d chars) to channel %s, parent=%s",
-                     len(response), channel_id[:8], reply_parent[:8] if reply_parent else "None")
+            log.info(
+                'Posting reply (%d chars) to channel %s, parent=%s',
+                len(response),
+                channel_id[:8],
+                reply_parent[:8] if reply_parent else 'None',
+            )
             result = await self.client.post_message(channel_id, response, parent_id=reply_parent)
             if result:
-                log.info("Reply posted successfully: %s", result.get("id", "?")[:8])
+                log.info('Reply posted successfully: %s', result.get('id', '?')[:8])
             else:
-                log.warning("Reply post returned None")
+                log.warning('Reply post returned None')
 
     @staticmethod
     def _extract_chunks(results) -> list[str]:
         """Extract text chunks from RAG query results."""
         chunks = []
-        if isinstance(results, dict) and "documents" in results:
+        if isinstance(results, dict) and 'documents' in results:
             # /retrieval/query/collection returns a chroma-style dict:
             # {"distances": [[...]], "documents": [[...]], "metadatas": [[...]]}
-            for docs in results.get("documents") or []:
+            for docs in results.get('documents') or []:
                 for doc in docs:
-                    text = doc if isinstance(doc, str) else doc.get("content", doc.get("text", ""))
+                    text = doc if isinstance(doc, str) else doc.get('content', doc.get('text', ''))
                     if text:
                         chunks.append(str(text)[:1000])
         elif isinstance(results, list):
             for item in results:
                 if isinstance(item, dict):
                     # Format: {collection_name, documents: [{...}]} or flat {content, ...}
-                    if "documents" in item:
-                        for doc in item["documents"]:
-                            text = doc if isinstance(doc, str) else doc.get("content", doc.get("text", ""))
+                    if 'documents' in item:
+                        for doc in item['documents']:
+                            text = doc if isinstance(doc, str) else doc.get('content', doc.get('text', ''))
                             if text:
                                 chunks.append(str(text)[:1000])
-                    elif "content" in item:
-                        chunks.append(str(item["content"])[:1000])
-                    elif "text" in item:
-                        chunks.append(str(item["text"])[:1000])
+                    elif 'content' in item:
+                        chunks.append(str(item['content'])[:1000])
+                    elif 'text' in item:
+                        chunks.append(str(item['text'])[:1000])
                 elif isinstance(item, str):
                     chunks.append(item[:1000])
         return chunks
@@ -542,13 +547,13 @@ class WelcomeBot(ChannelBot):
     """
 
     WELCOME_MESSAGE = os.environ.get(
-        "BOT_WELCOME_MESSAGE",
+        'BOT_WELCOME_MESSAGE',
         (
-            "Bienvenue sur **{channel}**, {user} ! 👋\n\n"
-            "Ce channel est un espace de discussion collaborative. "
+            'Bienvenue sur **{channel}**, {user} ! 👋\n\n'
+            'Ce channel est un espace de discussion collaborative. '
             "N'hésitez pas à poser vos questions — vous pouvez aussi mentionner "
             "un modèle IA avec @ pour obtenir de l'aide.\n\n"
-            "Bonne discussion !"
+            'Bonne discussion !'
         ),
     )
 
@@ -556,9 +561,7 @@ class WelcomeBot(ChannelBot):
         super().__init__(client)
         self._seen_users: dict[str, set[str]] = {}  # channel_id -> set of user_ids
 
-    async def on_message(
-        self, channel_id, message_id, parent_id, content, sender_name, sender_id, mentions, raw
-    ):
+    async def on_message(self, channel_id, message_id, parent_id, content, sender_name, sender_id, mentions, raw):
         # Only greet in top-level messages (not threads)
         if parent_id:
             return
@@ -575,13 +578,13 @@ class WelcomeBot(ChannelBot):
         # Get channel name for the welcome message
         channels = await self.client.get_channels()
         channel_name = next(
-            (c.get("name", "ce channel") for c in channels if c.get("id") == channel_id),
-            "ce channel",
+            (c.get('name', 'ce channel') for c in channels if c.get('id') == channel_id),
+            'ce channel',
         )
 
         msg = self.WELCOME_MESSAGE.format(channel=channel_name, user=sender_name)
         await self.client.post_message(channel_id, msg, parent_id=message_id)
-        log.info("Welcomed %s in #%s", sender_name, channel_name)
+        log.info('Welcomed %s in #%s', sender_name, channel_name)
 
 
 # --- Main ---
@@ -590,21 +593,20 @@ class WelcomeBot(ChannelBot):
 async def main():
     if not WEBUI_URL or not BOT_EMAIL or not BOT_PASSWORD:
         log.error(
-            "Missing configuration. Set WEBUI_URL, BOT_EMAIL, BOT_PASSWORD "
-            "(or MYIA_URL, MYIA_EMAIL, MYIA_PASSWORD)"
+            'Missing configuration. Set WEBUI_URL, BOT_EMAIL, BOT_PASSWORD (or MYIA_URL, MYIA_EMAIL, MYIA_PASSWORD)'
         )
         sys.exit(1)
 
     client = OWUIClient(WEBUI_URL)
 
-    bot_type = os.environ.get("BOT_TYPE", "echo").lower()
-    bot_classes = {"echo": ChannelBot, "faq": FAQBot, "welcome": WelcomeBot}
+    bot_type = os.environ.get('BOT_TYPE', 'echo').lower()
+    bot_classes = {'echo': ChannelBot, 'faq': FAQBot, 'welcome': WelcomeBot}
     bot_cls = bot_classes.get(bot_type, ChannelBot)
     bot = bot_cls(client)
 
-    log.info("Starting %s (%s mode) → %s", BOT_NAME, bot_type, WEBUI_URL)
-    if bot_type == "faq" and BOT_KB_COLLECTIONS:
-        log.info("RAG collections: %s (top_k=%d)", BOT_KB_COLLECTIONS, BOT_RAG_TOP_K)
+    log.info('Starting %s (%s mode) → %s', BOT_NAME, bot_type, WEBUI_URL)
+    if bot_type == 'faq' and BOT_KB_COLLECTIONS:
+        log.info('RAG collections: %s (top_k=%d)', BOT_KB_COLLECTIONS, BOT_RAG_TOP_K)
 
     # Graceful shutdown
     loop = asyncio.get_running_loop()
@@ -617,10 +619,10 @@ async def main():
     try:
         await bot.start()
     except (KeyboardInterrupt, asyncio.CancelledError):
-        log.info("Shutting down...")
+        log.info('Shutting down...')
     finally:
         await bot.stop()
 
 
-if __name__ == "__main__":
+if __name__ == '__main__':
     asyncio.run(main())

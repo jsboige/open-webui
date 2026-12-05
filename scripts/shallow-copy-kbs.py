@@ -29,18 +29,18 @@ try:
     import psycopg2
     import psycopg2.extras
 except ImportError:
-    print("ERROR: psycopg2 not found. Install with: pip install psycopg2-binary")
-    print("Or run this script inside the Open WebUI container.")
+    print('ERROR: psycopg2 not found. Install with: pip install psycopg2-binary')
+    print('Or run this script inside the Open WebUI container.')
     sys.exit(1)
 
 # Tenant definitions: (env_prefix, pg_database, admin_email)
 TENANTS = {
-    'ece':       ('ECE',       'ece_db',       'jsboige@omnesintervenant.com'),
-    'epf':       ('EPF',       'epf_db',       'jsboige@hotmail.com'),
+    'ece': ('ECE', 'ece_db', 'jsboige@omnesintervenant.com'),
+    'epf': ('EPF', 'epf_db', 'jsboige@hotmail.com'),
     'epf-genai': ('EPF_GENAI', 'epf_genai_db', 'jsboige@omnesintervenant.com'),
-    'epita':     ('EPITA',     'epita_db',     'jsboige@omnesintervenant.com'),
-    'esg':       ('ESG',       'esg_db',       'j.boige@intervenant-ggeedu.fr'),
-    'pauwels':   ('PAUWELS',   'pauwels_db',   'jsboige@hotmail.com'),
+    'epita': ('EPITA', 'epita_db', 'jsboige@omnesintervenant.com'),
+    'esg': ('ESG', 'esg_db', 'j.boige@intervenant-ggeedu.fr'),
+    'pauwels': ('PAUWELS', 'pauwels_db', 'jsboige@hotmail.com'),
 }
 
 SOURCE_DB = 'myia_db'
@@ -55,7 +55,7 @@ def load_env(env_path):
             if not line or line.startswith('#') or '=' not in line:
                 continue
             key, _, value = line.partition('=')
-            os.environ.setdefault(key.strip(), value.strip().strip("'\""))
+            os.environ.setdefault(key.strip(), value.strip().strip('\'"'))
 
 
 def get_pg_conn(dbname):
@@ -141,13 +141,13 @@ def copy_kb_to_tenant(source_conn, target_conn, kb, admin_user_id, dry_run):
     cur.close()
 
     if exists:
-        print(f"      {kb_name}: already exists (skip)")
+        print(f'      {kb_name}: already exists (skip)')
         return 0
 
     file_ids = get_kb_files(source_conn, kb_id)
 
     if dry_run:
-        print(f"      [DRY RUN] Would copy KB: {kb_name} ({kb_id[:8]}...) with {len(file_ids)} files")
+        print(f'      [DRY RUN] Would copy KB: {kb_name} ({kb_id[:8]}...) with {len(file_ids)} files')
         return 1
 
     # Get associated data from source
@@ -191,20 +191,20 @@ def copy_kb_to_tenant(source_conn, target_conn, kb, admin_user_id, dry_run):
         cur.execute("SET session_replication_role = 'origin'")
         target_conn.commit()
 
-        print(f"      {kb_name}: OK ({files_inserted} new files, {kf_inserted} links)")
+        print(f'      {kb_name}: OK ({files_inserted} new files, {kf_inserted} links)')
         return 1
 
     except Exception as e:
         target_conn.rollback()
-        print(f"      {kb_name}: ERROR: {str(e)[:200]}")
+        print(f'      {kb_name}: ERROR: {str(e)[:200]}')
         return 0
 
 
 def create_symlinks_command(source_conn, kbs):
     """Generate WSL commands to create symlinks for file access."""
-    print("\n=== Symlink Commands (run in WSL) ===")
+    print('\n=== Symlink Commands (run in WSL) ===')
     print("# These commands create symlinks so tenant containers can access myia's uploaded files.")
-    print("# Run inside WSL (Ubuntu):\n")
+    print('# Run inside WSL (Ubuntu):\n')
 
     # Collect all unique user_id directories from file paths
     user_dirs = set()
@@ -230,70 +230,68 @@ def create_symlinks_command(source_conn, kbs):
     }
 
     for tenant, tenant_path in tenant_paths.items():
-        print(f"# --- {tenant} ---")
-        print(f"mkdir -p {tenant_path}")
+        print(f'# --- {tenant} ---')
+        print(f'mkdir -p {tenant_path}')
         for user_dir in sorted(user_dirs):
-            print(f"ln -sfn {myia_uploads}/{user_dir} {tenant_path}/{user_dir}")
+            print(f'ln -sfn {myia_uploads}/{user_dir} {tenant_path}/{user_dir}')
         print()
 
 
 def process_tenant(tenant_key, pg_db, admin_email, source_conn, kbs, args):
     """Copy all KBs to a tenant database."""
-    print(f"\n{'='*60}")
-    print(f"  {tenant_key} ({pg_db})")
-    print(f"{'='*60}")
+    print(f'\n{"=" * 60}')
+    print(f'  {tenant_key} ({pg_db})')
+    print(f'{"=" * 60}')
 
     try:
         target_conn = get_pg_conn(pg_db)
     except Exception as e:
-        print(f"  ERROR: Cannot connect to {pg_db}: {e}")
+        print(f'  ERROR: Cannot connect to {pg_db}: {e}')
         return
 
     # Find admin user ID
     admin_id = get_admin_user_id(target_conn, admin_email)
     if not admin_id:
-        print(f"  ERROR: Admin user {admin_email} not found in {pg_db}")
-        print(f"  (Has the admin logged in at least once?)")
+        print(f'  ERROR: Admin user {admin_email} not found in {pg_db}')
+        print(f'  (Has the admin logged in at least once?)')
         target_conn.close()
         return
 
-    print(f"  Admin user: {admin_email} (id={admin_id[:8]}...)")
-    print(f"  Copying {len(kbs)} knowledge bases...")
+    print(f'  Admin user: {admin_email} (id={admin_id[:8]}...)')
+    print(f'  Copying {len(kbs)} knowledge bases...')
 
     copied = 0
     for kb in kbs:
         copied += copy_kb_to_tenant(source_conn, target_conn, kb, admin_id, args.dry_run)
 
-    print(f"\n  Result: {copied}/{len(kbs)} KBs copied")
+    print(f'\n  Result: {copied}/{len(kbs)} KBs copied')
     target_conn.close()
 
 
 def main():
     parser = argparse.ArgumentParser(description='Shallow-copy KBs from myia to tenants')
     parser.add_argument('--dry-run', action='store_true', help='Show plan without executing')
-    parser.add_argument('--tenants', nargs='+', choices=list(TENANTS.keys()),
-                        help='Only process these tenants')
-    parser.add_argument('--show-symlinks', action='store_true',
-                        help='Print WSL symlink commands for file access')
+    parser.add_argument('--tenants', nargs='+', choices=list(TENANTS.keys()), help='Only process these tenants')
+    parser.add_argument('--show-symlinks', action='store_true', help='Print WSL symlink commands for file access')
     args = parser.parse_args()
 
     env_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), '.env')
     load_env(env_path)
 
     # Connect to source database
-    print(f"=== Connecting to source database: {SOURCE_DB} ===")
+    print(f'=== Connecting to source database: {SOURCE_DB} ===')
     try:
         source_conn = get_pg_conn(SOURCE_DB)
     except Exception as e:
-        print(f"ERROR: Cannot connect to {SOURCE_DB}: {e}")
+        print(f'ERROR: Cannot connect to {SOURCE_DB}: {e}')
         sys.exit(1)
 
     # Get all KBs from myia
     kbs = get_myia_kbs(source_conn)
-    print(f"  Found {len(kbs)} knowledge bases in {SOURCE_DB}")
+    print(f'  Found {len(kbs)} knowledge bases in {SOURCE_DB}')
     for kb in kbs:
         file_ids = get_kb_files(source_conn, kb['id'])
-        print(f"    - {kb['name']} ({kb['id'][:8]}...): {len(file_ids)} files")
+        print(f'    - {kb["name"]} ({kb["id"][:8]}...): {len(file_ids)} files')
 
     if args.show_symlinks:
         create_symlinks_command(source_conn, kbs)
@@ -301,7 +299,7 @@ def main():
         return
 
     if args.dry_run:
-        print("\n=== DRY RUN MODE ===")
+        print('\n=== DRY RUN MODE ===')
 
     # Process each tenant
     tenants_to_process = args.tenants or list(TENANTS.keys())
@@ -312,12 +310,12 @@ def main():
 
     source_conn.close()
 
-    print(f"\n{'='*60}")
-    print("Done.")
+    print(f'\n{"=" * 60}')
+    print('Done.')
     if args.dry_run:
-        print("(No changes made — re-run without --dry-run to execute)")
-    print(f"\nNOTE: For file access, run with --show-symlinks to get WSL commands.")
-    print(f"{'='*60}")
+        print('(No changes made — re-run without --dry-run to execute)')
+    print(f'\nNOTE: For file access, run with --show-symlinks to get WSL commands.')
+    print(f'{"=" * 60}')
 
 
 if __name__ == '__main__':
