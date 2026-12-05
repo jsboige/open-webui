@@ -20,9 +20,7 @@ from datetime import datetime
 from open_webui.utils.chat import generate_chat_completion
 from open_webui.models.users import Users
 
-logging.basicConfig(
-    level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s"
-)
+logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
 logger = logging.getLogger(__name__)
 
 # =================================================================
@@ -931,32 +929,30 @@ SCRIPT_TEMPLATE_INFOGRAPHIC = """
 
 class Action:
     class Valves(BaseModel):
-        SHOW_STATUS: bool = Field(
-            default=True, description="Show operation status updates in chat interface."
-        )
+        SHOW_STATUS: bool = Field(default=True, description='Show operation status updates in chat interface.')
         MODEL_ID: str = Field(
-            default="",
-            description="Built-in LLM model ID for text analysis. If empty, uses current conversation model.",
+            default='',
+            description='Built-in LLM model ID for text analysis. If empty, uses current conversation model.',
         )
         MIN_TEXT_LENGTH: int = Field(
             default=100,
-            description="Minimum text length (characters) required for infographic analysis.",
+            description='Minimum text length (characters) required for infographic analysis.',
         )
         CLEAR_PREVIOUS_HTML: bool = Field(
             default=False,
-            description="Force clear old plugin results (if True, overwrite instead of merge).",
+            description='Force clear old plugin results (if True, overwrite instead of merge).',
         )
         MESSAGE_COUNT: int = Field(
             default=1,
-            description="Number of recent messages to use for generation. Set to 1 for just the last message, or higher for more context.",
+            description='Number of recent messages to use for generation. Set to 1 for just the last message, or higher for more context.',
         )
         OUTPUT_MODE: str = Field(
-            default="image",
+            default='image',
             description="Output mode: 'html' for interactive HTML, or 'image' to embed as Markdown image (default).",
         )
         SHOW_DEBUG_LOG: bool = Field(
             default=False,
-            description="Whether to print debug logs in the browser console.",
+            description='Whether to print debug logs in the browser console.',
         )
 
     def __init__(self):
@@ -975,9 +971,9 @@ class Action:
         else:
             user_data = {}
 
-        user_id = user_data.get("id", "unknown_user")
-        user_name = user_data.get("name", "User")
-        user_language = user_data.get("language", "en-US")
+        user_id = user_data.get('id', 'unknown_user')
+        user_name = user_data.get('name', 'User')
+        user_language = user_data.get('language', 'en-US')
 
         if __event_call__:
             try:
@@ -989,82 +985,72 @@ class Action:
                         'en-US'
                     );
                 """
-                frontend_lang = await __event_call__(
-                    {"type": "execute", "data": {"code": js_code}}
-                )
+                frontend_lang = await __event_call__({'type': 'execute', 'data': {'code': js_code}})
                 if frontend_lang and isinstance(frontend_lang, str):
                     user_language = frontend_lang
             except Exception as e:
-                logger.warning(f"Failed to retrieve frontend language: {e}")
+                logger.warning(f'Failed to retrieve frontend language: {e}')
 
         return {
-            "user_id": user_id,
-            "user_name": user_name,
-            "user_language": user_language,
+            'user_id': user_id,
+            'user_name': user_name,
+            'user_language': user_language,
         }
 
-    def _get_chat_context(
-        self, body: dict, __metadata__: Optional[dict] = None
-    ) -> Dict[str, str]:
+    def _get_chat_context(self, body: dict, __metadata__: Optional[dict] = None) -> Dict[str, str]:
         """
         Unified extraction of chat context information (chat_id, message_id).
         Prioritizes extraction from body, then metadata.
         """
-        chat_id = ""
-        message_id = ""
+        chat_id = ''
+        message_id = ''
 
         # 1. Try to get from body
         if isinstance(body, dict):
-            chat_id = body.get("chat_id", "")
-            message_id = body.get("id", "")  # message_id is usually 'id' in body
+            chat_id = body.get('chat_id', '')
+            message_id = body.get('id', '')  # message_id is usually 'id' in body
 
             # Check body.metadata as fallback
             if not chat_id or not message_id:
-                body_metadata = body.get("metadata", {})
+                body_metadata = body.get('metadata', {})
                 if isinstance(body_metadata, dict):
                     if not chat_id:
-                        chat_id = body_metadata.get("chat_id", "")
+                        chat_id = body_metadata.get('chat_id', '')
                     if not message_id:
-                        message_id = body_metadata.get("message_id", "")
+                        message_id = body_metadata.get('message_id', '')
 
         # 2. Try to get from __metadata__ (as supplement)
         if __metadata__ and isinstance(__metadata__, dict):
             if not chat_id:
-                chat_id = __metadata__.get("chat_id", "")
+                chat_id = __metadata__.get('chat_id', '')
             if not message_id:
-                message_id = __metadata__.get("message_id", "")
+                message_id = __metadata__.get('message_id', '')
 
         return {
-            "chat_id": str(chat_id).strip(),
-            "message_id": str(message_id).strip(),
+            'chat_id': str(chat_id).strip(),
+            'message_id': str(message_id).strip(),
         }
 
     def _extract_infographic_syntax(self, llm_output: str) -> str:
         """Extract infographic syntax from LLM output"""
-        match = re.search(r"```infographic\s*(.*?)\s*```", llm_output, re.DOTALL)
+        match = re.search(r'```infographic\s*(.*?)\s*```', llm_output, re.DOTALL)
         if match:
             extracted_content = match.group(1).strip()
         else:
-            logger.warning(
-                "LLM output did not follow expected format, treating entire output as syntax."
-            )
+            logger.warning('LLM output did not follow expected format, treating entire output as syntax.')
             extracted_content = llm_output.strip()
 
-        return extracted_content.replace("</script>", "<\\/script>")
+        return extracted_content.replace('</script>', '<\\/script>')
 
     async def _emit_status(self, emitter, description: str, done: bool = False):
         """Send status update event"""
         if self.valves.SHOW_STATUS and emitter:
-            await emitter(
-                {"type": "status", "data": {"description": description, "done": done}}
-            )
+            await emitter({'type': 'status', 'data': {'description': description, 'done': done}})
 
-    async def _emit_notification(self, emitter, content: str, ntype: str = "info"):
+    async def _emit_notification(self, emitter, content: str, ntype: str = 'info'):
         """Send notification event (info/success/warning/error)"""
         if emitter:
-            await emitter(
-                {"type": "notification", "data": {"type": ntype, "content": content}}
-            )
+            await emitter({'type': 'notification', 'data': {'type': ntype, 'content': content}})
 
     async def _emit_debug_log(self, emitter, title: str, data: dict):
         """Print structured debug logs in the browser console"""
@@ -1080,14 +1066,14 @@ class Action:
                 }})();
             """
 
-            await emitter({"type": "execute", "data": {"code": js_code}})
+            await emitter({'type': 'execute', 'data': {'code': js_code}})
         except Exception as e:
-            print(f"Error emitting debug log: {e}")
+            print(f'Error emitting debug log: {e}')
 
     def _remove_existing_html(self, content: str) -> str:
         """Remove existing plugin-generated HTML code blocks from content"""
-        pattern = r"```html\s*<!-- OPENWEBUI_PLUGIN_OUTPUT -->[\s\S]*?```"
-        return re.sub(pattern, "", content).strip()
+        pattern = r'```html\s*<!-- OPENWEBUI_PLUGIN_OUTPUT -->[\s\S]*?```'
+        return re.sub(pattern, '', content).strip()
 
     def _extract_text_content(self, content) -> str:
         """Extract text from message content, supporting multimodal message formats"""
@@ -1097,49 +1083,49 @@ class Action:
             # Multimodal message: [{"type": "text", "text": "..."}, {"type": "image_url", ...}]
             text_parts = []
             for item in content:
-                if isinstance(item, dict) and item.get("type") == "text":
-                    text_parts.append(item.get("text", ""))
+                if isinstance(item, dict) and item.get('type') == 'text':
+                    text_parts.append(item.get('text', ''))
                 elif isinstance(item, str):
                     text_parts.append(item)
-            return "\n".join(text_parts)
-        return str(content) if content else ""
+            return '\n'.join(text_parts)
+        return str(content) if content else ''
 
     def _merge_html(
         self,
         existing_html_code: str,
         new_content: str,
-        new_styles: str = "",
-        new_scripts: str = "",
-        user_language: str = "en",
+        new_styles: str = '',
+        new_scripts: str = '',
+        user_language: str = 'en',
     ) -> str:
         """Merge new content into existing HTML container or create a new one"""
         if (
-            "<!-- OPENWEBUI_PLUGIN_OUTPUT -->" in existing_html_code
-            and "<!-- CONTENT_INSERTION_POINT -->" in existing_html_code
+            '<!-- OPENWEBUI_PLUGIN_OUTPUT -->' in existing_html_code
+            and '<!-- CONTENT_INSERTION_POINT -->' in existing_html_code
         ):
             base_html = existing_html_code
-            base_html = re.sub(r"^```html\s*", "", base_html)
-            base_html = re.sub(r"\s*```$", "", base_html)
+            base_html = re.sub(r'^```html\s*', '', base_html)
+            base_html = re.sub(r'\s*```$', '', base_html)
         else:
-            base_html = HTML_WRAPPER_TEMPLATE.replace("{user_language}", user_language)
+            base_html = HTML_WRAPPER_TEMPLATE.replace('{user_language}', user_language)
 
         wrapped_content = f'<div class="plugin-item">\n{new_content}\n</div>'
 
         if new_styles:
             base_html = base_html.replace(
-                "/* STYLES_INSERTION_POINT */",
-                f"{new_styles}\n/* STYLES_INSERTION_POINT */",
+                '/* STYLES_INSERTION_POINT */',
+                f'{new_styles}\n/* STYLES_INSERTION_POINT */',
             )
 
         base_html = base_html.replace(
-            "<!-- CONTENT_INSERTION_POINT -->",
-            f"{wrapped_content}\n<!-- CONTENT_INSERTION_POINT -->",
+            '<!-- CONTENT_INSERTION_POINT -->',
+            f'{wrapped_content}\n<!-- CONTENT_INSERTION_POINT -->',
         )
 
         if new_scripts:
             base_html = base_html.replace(
-                "<!-- SCRIPTS_INSERTION_POINT -->",
-                f"{new_scripts}\n<!-- SCRIPTS_INSERTION_POINT -->",
+                '<!-- SCRIPTS_INSERTION_POINT -->',
+                f'{new_scripts}\n<!-- SCRIPTS_INSERTION_POINT -->',
             )
 
         return base_html.strip()
@@ -1155,10 +1141,10 @@ class Action:
 
         # Escape the syntax for JS embedding
         syntax_escaped = (
-            infographic_syntax.replace("\\", "\\\\")
-            .replace("`", "\\`")
-            .replace("${", "\\${")
-            .replace("</script>", "<\\/script>")
+            infographic_syntax.replace('\\', '\\\\')
+            .replace('`', '\\`')
+            .replace('${', '\\${')
+            .replace('</script>', '<\\/script>')
         )
 
         return f"""
@@ -1496,24 +1482,24 @@ class Action:
         __metadata__: Optional[dict] = None,
         __request__: Optional[Request] = None,
     ) -> Optional[dict]:
-        logger.info("Action: Infographic started (v1.4.0)")
+        logger.info('Action: Infographic started (v1.4.0)')
 
         # Get user information
         user_ctx = await self._get_user_context(__user__, __event_call__)
-        user_name = user_ctx["user_name"]
-        user_id = user_ctx["user_id"]
-        user_language = user_ctx["user_language"]
+        user_name = user_ctx['user_name']
+        user_id = user_ctx['user_id']
+        user_language = user_ctx['user_language']
 
         # Get current time
         now = datetime.now()
-        current_date_time_str = now.strftime("%Y-%m-%d %H:%M:%S")
-        current_year = now.strftime("%Y")
+        current_date_time_str = now.strftime('%Y-%m-%d %H:%M:%S')
+        current_year = now.strftime('%Y')
 
-        original_content = ""
+        original_content = ''
         try:
-            messages = body.get("messages", [])
+            messages = body.get('messages', [])
             if not messages:
-                raise ValueError("Unable to get valid user message content.")
+                raise ValueError('Unable to get valid user message content.')
 
             # Get last N messages based on MESSAGE_COUNT
             message_count = min(self.valves.MESSAGE_COUNT, len(messages))
@@ -1522,24 +1508,20 @@ class Action:
             # Aggregate content from selected messages with labels
             aggregated_parts = []
             for i, msg in enumerate(recent_messages, 1):
-                text_content = self._extract_text_content(msg.get("content"))
+                text_content = self._extract_text_content(msg.get('content'))
                 if text_content:
-                    role = msg.get("role", "unknown")
-                    role_label = (
-                        "User"
-                        if role == "user"
-                        else "Assistant" if role == "assistant" else role
-                    )
-                    aggregated_parts.append(f"{text_content}")
+                    role = msg.get('role', 'unknown')
+                    role_label = 'User' if role == 'user' else 'Assistant' if role == 'assistant' else role
+                    aggregated_parts.append(f'{text_content}')
 
             if not aggregated_parts:
-                raise ValueError("Unable to get valid user message content.")
+                raise ValueError('Unable to get valid user message content.')
 
-            original_content = "\n\n---\n\n".join(aggregated_parts)
+            original_content = '\n\n---\n\n'.join(aggregated_parts)
 
             # Extract non-HTML text
-            parts = re.split(r"```html.*?```", original_content, flags=re.DOTALL)
-            long_text_content = ""
+            parts = re.split(r'```html.*?```', original_content, flags=re.DOTALL)
+            long_text_content = ''
             if parts:
                 for part in reversed(parts):
                     if part.strip():
@@ -1551,32 +1533,24 @@ class Action:
 
             # Check text length
             if len(long_text_content) < self.valves.MIN_TEXT_LENGTH:
-                short_text_message = f"Text content too short ({len(long_text_content)} characters). Please provide at least {self.valves.MIN_TEXT_LENGTH} characters for effective analysis."
-                await self._emit_notification(
-                    __event_emitter__, short_text_message, "warning"
-                )
-                return {
-                    "messages": [
-                        {"role": "assistant", "content": f"⚠️ {short_text_message}"}
-                    ]
-                }
+                short_text_message = f'Text content too short ({len(long_text_content)} characters). Please provide at least {self.valves.MIN_TEXT_LENGTH} characters for effective analysis.'
+                await self._emit_notification(__event_emitter__, short_text_message, 'warning')
+                return {'messages': [{'role': 'assistant', 'content': f'⚠️ {short_text_message}'}]}
 
-            await self._emit_notification(
-                __event_emitter__, "📊 Infographic started, generating...", "info"
-            )
+            await self._emit_notification(__event_emitter__, '📊 Infographic started, generating...', 'info')
             await self._emit_status(
                 __event_emitter__,
-                "📊 Infographic: Starting generation...",
+                '📊 Infographic: Starting generation...',
                 False,
             )
 
             # Generate unique ID
-            unique_id = f"id_{int(time.time() * 1000)}"
+            unique_id = f'id_{int(time.time() * 1000)}'
 
             # Build prompt
             await self._emit_status(
                 __event_emitter__,
-                "📊 Infographic: Calling AI model to analyze content...",
+                '📊 Infographic: Calling AI model to analyze content...',
                 False,
             )
             formatted_user_prompt = USER_PROMPT_GENERATE_INFOGRAPHIC.format(
@@ -1589,67 +1563,57 @@ class Action:
             # Determine model to use
             target_model = self.valves.MODEL_ID
             if not target_model:
-                target_model = body.get("model")
+                target_model = body.get('model')
 
             llm_payload = {
-                "model": target_model,
-                "messages": [
-                    {"role": "system", "content": SYSTEM_PROMPT_INFOGRAPHIC_ASSISTANT},
-                    {"role": "user", "content": formatted_user_prompt},
+                'model': target_model,
+                'messages': [
+                    {'role': 'system', 'content': SYSTEM_PROMPT_INFOGRAPHIC_ASSISTANT},
+                    {'role': 'user', 'content': formatted_user_prompt},
                 ],
-                "stream": False,
+                'stream': False,
             }
 
             user_obj = Users.get_user_by_id(user_id)
             if not user_obj:
-                raise ValueError(f"Unable to get user object, user ID: {user_id}")
+                raise ValueError(f'Unable to get user object, user ID: {user_id}')
 
-            llm_response = await generate_chat_completion(
-                __request__, llm_payload, user_obj
-            )
+            llm_response = await generate_chat_completion(__request__, llm_payload, user_obj)
 
-            if (
-                not llm_response
-                or "choices" not in llm_response
-                or not llm_response["choices"]
-            ):
-                raise ValueError("Invalid LLM response format or empty.")
+            if not llm_response or 'choices' not in llm_response or not llm_response['choices']:
+                raise ValueError('Invalid LLM response format or empty.')
 
             await self._emit_status(
                 __event_emitter__,
-                "📊 Infographic: AI analysis complete, parsing syntax...",
+                '📊 Infographic: AI analysis complete, parsing syntax...',
                 False,
             )
 
-            assistant_response_content = llm_response["choices"][0]["message"][
-                "content"
-            ]
-            infographic_syntax = self._extract_infographic_syntax(
-                assistant_response_content
-            )
+            assistant_response_content = llm_response['choices'][0]['message']['content']
+            infographic_syntax = self._extract_infographic_syntax(assistant_response_content)
 
             # Prepare content components
             await self._emit_status(
                 __event_emitter__,
-                "📊 Infographic: Rendering chart...",
+                '📊 Infographic: Rendering chart...',
                 False,
             )
             content_html = (
-                CONTENT_TEMPLATE_INFOGRAPHIC.replace("{unique_id}", unique_id)
-                .replace("{user_name}", user_name)
-                .replace("{current_date_time_str}", current_date_time_str)
-                .replace("{current_year}", current_year)
-                .replace("{infographic_syntax}", infographic_syntax)
+                CONTENT_TEMPLATE_INFOGRAPHIC.replace('{unique_id}', unique_id)
+                .replace('{user_name}', user_name)
+                .replace('{current_date_time_str}', current_date_time_str)
+                .replace('{current_year}', current_year)
+                .replace('{infographic_syntax}', infographic_syntax)
             )
 
             # Replace placeholder first, then convert {{ to { and }} to }
-            script_html = SCRIPT_TEMPLATE_INFOGRAPHIC.replace("{unique_id}", unique_id)
-            script_html = script_html.replace("{{", "{").replace("}}", "}")
+            script_html = SCRIPT_TEMPLATE_INFOGRAPHIC.replace('{unique_id}', unique_id)
+            script_html = script_html.replace('{{', '{').replace('}}', '}')
 
             # Extract existing HTML if any
-            existing_html_block = ""
+            existing_html_block = ''
             match = re.search(
-                r"```html\s*(<!-- OPENWEBUI_PLUGIN_OUTPUT -->[\s\S]*?)```",
+                r'```html\s*(<!-- OPENWEBUI_PLUGIN_OUTPUT -->[\s\S]*?)```',
                 original_content,
             )
             if match:
@@ -1658,7 +1622,7 @@ class Action:
             if self.valves.CLEAR_PREVIOUS_HTML:
                 original_content = self._remove_existing_html(original_content)
                 final_html = self._merge_html(
-                    "",
+                    '',
                     content_html,
                     CSS_TEMPLATE_INFOGRAPHIC,
                     script_html,
@@ -1676,7 +1640,7 @@ class Action:
                     )
                 else:
                     final_html = self._merge_html(
-                        "",
+                        '',
                         content_html,
                         CSS_TEMPLATE_INFOGRAPHIC,
                         script_html,
@@ -1684,15 +1648,15 @@ class Action:
                     )
 
             # Check output mode
-            if self.valves.OUTPUT_MODE == "image":
+            if self.valves.OUTPUT_MODE == 'image':
                 # Image mode: use JavaScript to render and embed as Markdown image
                 chat_ctx = self._get_chat_context(body, __metadata__)
-                chat_id = chat_ctx["chat_id"]
-                message_id = chat_ctx["message_id"]
+                chat_id = chat_ctx['chat_id']
+                message_id = chat_ctx['message_id']
 
                 await self._emit_status(
                     __event_emitter__,
-                    "📊 Infographic: Rendering image...",
+                    '📊 Infographic: Rendering image...',
                     False,
                 )
 
@@ -1706,51 +1670,43 @@ class Action:
 
                     await __event_call__(
                         {
-                            "type": "execute",
-                            "data": {"code": js_code},
+                            'type': 'execute',
+                            'data': {'code': js_code},
                         }
                     )
 
-                await self._emit_status(
-                    __event_emitter__, "✅ Infographic: Image generated!", True
-                )
+                await self._emit_status(__event_emitter__, '✅ Infographic: Image generated!', True)
                 await self._emit_notification(
                     __event_emitter__,
-                    f"📊 Infographic image generated, {user_name}!",
-                    "success",
+                    f'📊 Infographic image generated, {user_name}!',
+                    'success',
                 )
-                logger.info("Infographic generation completed in image mode")
+                logger.info('Infographic generation completed in image mode')
                 return body
 
             # HTML mode (default): embed as HTML block
-            html_embed_tag = f"```html\n{final_html}\n```"
-            body["messages"][-1]["content"] = f"{original_content}\n\n{html_embed_tag}"
+            html_embed_tag = f'```html\n{final_html}\n```'
+            body['messages'][-1]['content'] = f'{original_content}\n\n{html_embed_tag}'
 
-            await self._emit_status(
-                __event_emitter__, "✅ Infographic: Generation complete!", True
-            )
+            await self._emit_status(__event_emitter__, '✅ Infographic: Generation complete!', True)
             await self._emit_notification(
                 __event_emitter__,
-                f"📊 Infographic generated, {user_name}!",
-                "success",
+                f'📊 Infographic generated, {user_name}!',
+                'success',
             )
-            logger.info("Infographic generation completed")
+            logger.info('Infographic generation completed')
 
         except Exception as e:
-            error_message = f"Infographic processing failed: {str(e)}"
-            logger.error(f"Infographic error: {error_message}", exc_info=True)
-            user_facing_error = f"Sorry, infographic encountered an error during processing: {str(e)}.\nPlease check the Open WebUI backend logs for more details."
-            body["messages"][-1][
-                "content"
-            ] = f"{original_content}\n\n❌ **Error:** {user_facing_error}"
+            error_message = f'Infographic processing failed: {str(e)}'
+            logger.error(f'Infographic error: {error_message}', exc_info=True)
+            user_facing_error = f'Sorry, infographic encountered an error during processing: {str(e)}.\nPlease check the Open WebUI backend logs for more details.'
+            body['messages'][-1]['content'] = f'{original_content}\n\n❌ **Error:** {user_facing_error}'
 
-            await self._emit_status(
-                __event_emitter__, "❌ Infographic: Generation failed", True
-            )
+            await self._emit_status(__event_emitter__, '❌ Infographic: Generation failed', True)
             await self._emit_notification(
                 __event_emitter__,
-                f"❌ Infographic generation failed, {user_name}!",
-                "error",
+                f'❌ Infographic generation failed, {user_name}!',
+                'error',
             )
 
         return body

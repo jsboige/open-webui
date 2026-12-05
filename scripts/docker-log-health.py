@@ -76,6 +76,7 @@ Usage
 Exit status is 1 if any container's forward reads are truncated, so the script
 can gate a monitoring run.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -86,25 +87,23 @@ import subprocess
 import sys
 
 # Default: the Open WebUI tenant containers. Pass --match '' to scan everything.
-DEFAULT_MATCH = "open-webui-open-webui-1"
+DEFAULT_MATCH = 'open-webui-open-webui-1'
 
 # Backward reads used for the inversion probe. The larger one must be big enough
 # to reach past a tear near the head of the file.
 TAIL_SMALL = 1000
 TAIL_LARGE = 100000
 
-RFC3339 = re.compile(r"^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z)\s")
+RFC3339 = re.compile(r'^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z)\s')
 
-WINDOW_UNITS = {"s": "seconds", "m": "minutes", "h": "hours", "d": "days"}
+WINDOW_UNITS = {'s': 'seconds', 'm': 'minutes', 'h': 'hours', 'd': 'days'}
 
 
 def parse_window(text: str) -> dt.timedelta:
     """'12h' -> timedelta(hours=12). Accepts s/m/h/d."""
-    match = re.fullmatch(r"(\d+)([smhd])", text.strip())
+    match = re.fullmatch(r'(\d+)([smhd])', text.strip())
     if not match:
-        raise argparse.ArgumentTypeError(
-            f"bad window {text!r}: expected e.g. 30m, 12h, 2d"
-        )
+        raise argparse.ArgumentTypeError(f'bad window {text!r}: expected e.g. 30m, 12h, 2d')
     return dt.timedelta(**{WINDOW_UNITS[match.group(2)]: int(match.group(1))})
 
 
@@ -115,17 +114,17 @@ def docker(*args: str) -> list[str]:
     captured -- exactly what a monitoring sweep would collect.
     """
     proc = subprocess.run(
-        ["docker", *args],
+        ['docker', *args],
         capture_output=True,
         text=True,
-        errors="replace",
+        errors='replace',
     )
-    out = (proc.stdout or "") + (proc.stderr or "")
+    out = (proc.stdout or '') + (proc.stderr or '')
     return [line for line in out.splitlines() if line]
 
 
 def list_containers(match: str) -> list[str]:
-    names = docker("ps", "--format", "{{.Names}}")
+    names = docker('ps', '--format', '{{.Names}}')
     return sorted(n for n in names if match in n)
 
 
@@ -140,7 +139,7 @@ def stamps(lines: list[str]) -> list[dt.datetime]:
         match = RFC3339.match(line)
         if not match:
             continue
-        text = match.group(1).replace("Z", "+00:00")
+        text = match.group(1).replace('Z', '+00:00')
         try:
             found.append(dt.datetime.fromisoformat(text))
         except ValueError:
@@ -164,8 +163,9 @@ def safe_tail_budget(name: str, newest: dt.datetime) -> int | None:
     count: a healthy short log legitimately returns fewer lines than asked.
     Returns None if no cliff exists below ``TAIL_LARGE``.
     """
+
     def reaches_newest(n: int) -> bool:
-        seen = stamps(docker("logs", name, "--tail", str(n), "--timestamps"))
+        seen = stamps(docker('logs', name, '--tail', str(n), '--timestamps'))
         return bool(seen) and max(seen) >= newest
 
     if reaches_newest(TAIL_LARGE):
@@ -184,11 +184,11 @@ def safe_tail_budget(name: str, newest: dt.datetime) -> int | None:
 
 def inspect(name: str, window: dt.timedelta) -> dict:
     cutoff = dt.datetime.now(dt.timezone.utc) - window
-    since_arg = cutoff.strftime("%Y-%m-%dT%H:%M:%SZ")
+    since_arg = cutoff.strftime('%Y-%m-%dT%H:%M:%SZ')
 
-    forward = docker("logs", name, "--since", since_arg, "--timestamps")
-    tail_small = docker("logs", name, "--tail", str(TAIL_SMALL), "--timestamps")
-    tail_large = docker("logs", name, "--tail", str(TAIL_LARGE), "--timestamps")
+    forward = docker('logs', name, '--since', since_arg, '--timestamps')
+    tail_small = docker('logs', name, '--tail', str(TAIL_SMALL), '--timestamps')
+    tail_large = docker('logs', name, '--tail', str(TAIL_LARGE), '--timestamps')
 
     # Backward view of the same window: the ground truth the forward read should
     # have matched. The two tail reads overlap, so the window is counted from
@@ -208,136 +208,123 @@ def inspect(name: str, window: dt.timedelta) -> dict:
     disagreement = backward_n > 0 and forward_n < backward_n / 2
 
     if inversion or disagreement:
-        verdict = "TRUNCATED"
+        verdict = 'TRUNCATED'
     elif backward_n == 0 and forward_n == 0:
-        verdict = "SILENT"
+        verdict = 'SILENT'
     else:
-        verdict = "OK"
+        verdict = 'OK'
 
-    budget = (
-        safe_tail_budget(name, last_seen)
-        if verdict == "TRUNCATED" and last_seen is not None
-        else None
-    )
+    budget = safe_tail_budget(name, last_seen) if verdict == 'TRUNCATED' and last_seen is not None else None
 
     return {
-        "name": name,
-        "verdict": verdict,
-        "forward": forward_n,
-        "backward": backward_n,
-        "tail_small": len(tail_small),
-        "tail_large": len(tail_large),
-        "inversion": inversion,
-        "disagreement": disagreement,
-        "last_seen": last_seen,
-        "budget": budget,
+        'name': name,
+        'verdict': verdict,
+        'forward': forward_n,
+        'backward': backward_n,
+        'tail_small': len(tail_small),
+        'tail_large': len(tail_large),
+        'inversion': inversion,
+        'disagreement': disagreement,
+        'last_seen': last_seen,
+        'budget': budget,
     }
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(
-        description="Detect containers whose forward `docker logs` reads are truncated."
-    )
+    parser = argparse.ArgumentParser(description='Detect containers whose forward `docker logs` reads are truncated.')
     parser.add_argument(
-        "--window",
+        '--window',
         type=parse_window,
-        default=parse_window("12h"),
-        metavar="12h",
-        help="window compared between forward and backward reads (default 12h)",
+        default=parse_window('12h'),
+        metavar='12h',
+        help='window compared between forward and backward reads (default 12h)',
     )
     parser.add_argument(
-        "--match",
+        '--match',
         default=DEFAULT_MATCH,
-        help=f"substring a container name must contain (default {DEFAULT_MATCH!r}; "
+        help=f'substring a container name must contain (default {DEFAULT_MATCH!r}; '
         "pass '' for every running container)",
     )
     parser.add_argument(
-        "--container",
-        action="append",
-        dest="containers",
-        help="explicit container name; repeatable, overrides --match",
+        '--container',
+        action='append',
+        dest='containers',
+        help='explicit container name; repeatable, overrides --match',
     )
     parser.add_argument(
-        "--json",
-        action="store_true",
-        help="emit the rows as JSON instead of a table, so a log scanner can "
+        '--json',
+        action='store_true',
+        help='emit the rows as JSON instead of a table, so a log scanner can '
         "cap its own `--tail` at each container's budget (null = no cap needed)",
     )
     args = parser.parse_args()
 
     names = args.containers or list_containers(args.match)
     if not names:
-        print("no running container matched", file=sys.stderr)
+        print('no running container matched', file=sys.stderr)
         return 2
 
     if args.json:
         rows = [inspect(name, args.window) for name in names]
         for row in rows:
-            last = row["last_seen"]
-            row["last_seen"] = last.isoformat() if last else None
+            last = row['last_seen']
+            row['last_seen'] = last.isoformat() if last else None
         print(json.dumps(rows, indent=2))
-        return 1 if any(r["verdict"] == "TRUNCATED" for r in rows) else 0
+        return 1 if any(r['verdict'] == 'TRUNCATED' for r in rows) else 0
 
-    print(
-        f"{'container':<42} {'verdict':<10} {'fwd':>6} {'back':>6} "
-        f"{'tail1k':>7} {'tail100k':>9}  last log"
-    )
+    print(f'{"container":<42} {"verdict":<10} {"fwd":>6} {"back":>6} {"tail1k":>7} {"tail100k":>9}  last log')
     truncated = []
     for name in names:
         row = inspect(name, args.window)
-        last = row["last_seen"]
-        last_text = last.strftime("%Y-%m-%d %H:%M:%SZ") if last else "-"
+        last = row['last_seen']
+        last_text = last.strftime('%Y-%m-%d %H:%M:%SZ') if last else '-'
         print(
-            f"{row['name']:<42} {row['verdict']:<10} {row['forward']:>6} "
-            f"{row['backward']:>6} {row['tail_small']:>7} {row['tail_large']:>9}  "
-            f"{last_text}"
+            f'{row["name"]:<42} {row["verdict"]:<10} {row["forward"]:>6} '
+            f'{row["backward"]:>6} {row["tail_small"]:>7} {row["tail_large"]:>9}  '
+            f'{last_text}'
         )
-        if row["verdict"] == "TRUNCATED":
+        if row['verdict'] == 'TRUNCATED':
             truncated.append(row)
 
     if truncated:
         print()
-        print("Forward reads are TRUNCATED on:")
+        print('Forward reads are TRUNCATED on:')
         for row in truncated:
             reasons = []
-            if row["inversion"]:
+            if row['inversion']:
                 reasons.append(
-                    f"tail inversion (--tail {TAIL_LARGE} returned "
-                    f"{row['tail_large']} lines, --tail {TAIL_SMALL} returned "
-                    f"{row['tail_small']})"
+                    f'tail inversion (--tail {TAIL_LARGE} returned '
+                    f'{row["tail_large"]} lines, --tail {TAIL_SMALL} returned '
+                    f'{row["tail_small"]})'
                 )
-            if row["disagreement"]:
-                reasons.append(
-                    f"--since saw {row['forward']} lines in the window, "
-                    f"--tail saw {row['backward']}"
-                )
-            print(f"  {row['name']}: " + "; ".join(reasons))
-            if row["budget"]:
+            if row['disagreement']:
+                reasons.append(f'--since saw {row["forward"]} lines in the window, --tail saw {row["backward"]}')
+            print(f'  {row["name"]}: ' + '; '.join(reasons))
+            if row['budget']:
                 print(
-                    f"      scan it with:  docker logs {row['name']} "
-                    f"--tail {row['budget']}      <- do NOT exceed this"
+                    f'      scan it with:  docker logs {row["name"]} --tail {row["budget"]}      <- do NOT exceed this'
                 )
         print()
         print(
-            "Scan these with `docker logs <name> --tail N`, never `--since`: a\n"
-            "`--since` sweep reports them as quiet, and quiet reads as healthy.\n"
-            "Keep N at or below the printed budget -- it drifts upward as the\n"
-            "container logs, so re-measure every run (or use --json to cap a\n"
-            "scanner automatically). Overshooting does not fail loudly: one line\n"
-            "past returns a single stale line, a few past returns a few, and a\n"
-            "large overshoot saturates at the pre-tear total. The near miss is\n"
+            'Scan these with `docker logs <name> --tail N`, never `--since`: a\n'
+            '`--since` sweep reports them as quiet, and quiet reads as healthy.\n'
+            'Keep N at or below the printed budget -- it drifts upward as the\n'
+            'container logs, so re-measure every run (or use --json to cap a\n'
+            'scanner automatically). Overshooting does not fail loudly: one line\n'
+            'past returns a single stale line, a few past returns a few, and a\n'
+            'large overshoot saturates at the pre-tear total. The near miss is\n'
             "the trap -- a handful of days-old lines reads as 'quiet container',\n"
-            "not as a failed read.\n"
-            "The tear is permanent until the log file is replaced -- `docker\n"
-            "restart` keeps the same file; only `up -d --force-recreate` (or\n"
-            "rotation at max-size) starts a new one."
+            'not as a failed read.\n'
+            'The tear is permanent until the log file is replaced -- `docker\n'
+            'restart` keeps the same file; only `up -d --force-recreate` (or\n'
+            'rotation at max-size) starts a new one.'
         )
         return 1
 
     print()
-    print("All forward reads agree with backward reads: `--since` sweeps are trustworthy.")
+    print('All forward reads agree with backward reads: `--since` sweeps are trustworthy.')
     return 0
 
 
-if __name__ == "__main__":
+if __name__ == '__main__':
     sys.exit(main())

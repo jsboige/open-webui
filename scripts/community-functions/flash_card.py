@@ -74,32 +74,32 @@ HTML_WRAPPER_TEMPLATE = """
 class Action:
     class Valves(BaseModel):
         MODEL_ID: str = Field(
-            default="",
-            description="Model ID used for generating card content. If empty, uses the current model.",
+            default='',
+            description='Model ID used for generating card content. If empty, uses the current model.',
         )
         MIN_TEXT_LENGTH: int = Field(
             default=50,
-            description="Minimum text length required to generate a flashcard (characters).",
+            description='Minimum text length required to generate a flashcard (characters).',
         )
         LANGUAGE: str = Field(
-            default="en",
+            default='en',
             description="Target language for card content (e.g., 'en', 'zh').",
         )
         SHOW_STATUS: bool = Field(
             default=True,
-            description="Whether to show status updates in the chat interface.",
+            description='Whether to show status updates in the chat interface.',
         )
         SHOW_DEBUG_LOG: bool = Field(
             default=False,
-            description="Whether to print debug logs in the browser console.",
+            description='Whether to print debug logs in the browser console.',
         )
         CLEAR_PREVIOUS_HTML: bool = Field(
             default=False,
-            description="Whether to force clear previous plugin results (if True, overwrites instead of merging).",
+            description='Whether to force clear previous plugin results (if True, overwrites instead of merging).',
         )
         MESSAGE_COUNT: int = Field(
             default=1,
-            description="Number of recent messages to use for generation. Set to 1 for just the last message, or higher for more context.",
+            description='Number of recent messages to use for generation. Set to 1 for just the last message, or higher for more context.',
         )
 
     def __init__(self):
@@ -115,45 +115,43 @@ class Action:
             user_data = {}
 
         return {
-            "user_id": user_data.get("id", "unknown_user"),
-            "user_name": user_data.get("name", "User"),
-            "user_language": user_data.get("language", "en-US"),
+            'user_id': user_data.get('id', 'unknown_user'),
+            'user_name': user_data.get('name', 'User'),
+            'user_language': user_data.get('language', 'en-US'),
         }
 
-    def _get_chat_context(
-        self, body: dict, __metadata__: Optional[dict] = None
-    ) -> Dict[str, str]:
+    def _get_chat_context(self, body: dict, __metadata__: Optional[dict] = None) -> Dict[str, str]:
         """
         Unified extraction of chat context information (chat_id, message_id).
         Prioritizes extraction from body, then metadata.
         """
-        chat_id = ""
-        message_id = ""
+        chat_id = ''
+        message_id = ''
 
         # 1. Try to get from body
         if isinstance(body, dict):
-            chat_id = body.get("chat_id", "")
-            message_id = body.get("id", "")  # message_id is usually 'id' in body
+            chat_id = body.get('chat_id', '')
+            message_id = body.get('id', '')  # message_id is usually 'id' in body
 
             # Check body.metadata as fallback
             if not chat_id or not message_id:
-                body_metadata = body.get("metadata", {})
+                body_metadata = body.get('metadata', {})
                 if isinstance(body_metadata, dict):
                     if not chat_id:
-                        chat_id = body_metadata.get("chat_id", "")
+                        chat_id = body_metadata.get('chat_id', '')
                     if not message_id:
-                        message_id = body_metadata.get("message_id", "")
+                        message_id = body_metadata.get('message_id', '')
 
         # 2. Try to get from __metadata__ (as supplement)
         if __metadata__ and isinstance(__metadata__, dict):
             if not chat_id:
-                chat_id = __metadata__.get("chat_id", "")
+                chat_id = __metadata__.get('chat_id', '')
             if not message_id:
-                message_id = __metadata__.get("message_id", "")
+                message_id = __metadata__.get('message_id', '')
 
         return {
-            "chat_id": str(chat_id).strip(),
-            "message_id": str(message_id).strip(),
+            'chat_id': str(chat_id).strip(),
+            'message_id': str(message_id).strip(),
         }
 
     async def action(
@@ -163,13 +161,13 @@ class Action:
         __event_emitter__: Optional[Any] = None,
         __request__: Optional[Any] = None,
     ) -> Optional[dict]:
-        logger.info(f"Action: {__name__} triggered")
+        logger.info(f'Action: {__name__} triggered')
 
         if not __event_emitter__:
             return body
 
         # Get messages based on MESSAGE_COUNT
-        messages = body.get("messages", [])
+        messages = body.get('messages', [])
         if not messages:
             return body
 
@@ -180,54 +178,44 @@ class Action:
         # Aggregate content from selected messages with labels
         aggregated_parts = []
         for i, msg in enumerate(recent_messages, 1):
-            text_content = self._extract_text_content(msg.get("content"))
+            text_content = self._extract_text_content(msg.get('content'))
             if text_content:
-                role = msg.get("role", "unknown")
-                role_label = (
-                    "User"
-                    if role == "user"
-                    else "Assistant" if role == "assistant" else role
-                )
-                aggregated_parts.append(f"{text_content}")
+                role = msg.get('role', 'unknown')
+                role_label = 'User' if role == 'user' else 'Assistant' if role == 'assistant' else role
+                aggregated_parts.append(f'{text_content}')
 
         if not aggregated_parts:
             return body
 
-        target_message = "\n\n---\n\n".join(aggregated_parts)
+        target_message = '\n\n---\n\n'.join(aggregated_parts)
 
         # Check text length
         text_length = len(target_message)
         if text_length < self.valves.MIN_TEXT_LENGTH:
             await self._emit_notification(
                 __event_emitter__,
-                f"Text too short ({text_length} chars), recommended at least {self.valves.MIN_TEXT_LENGTH} chars.",
-                "warning",
+                f'Text too short ({text_length} chars), recommended at least {self.valves.MIN_TEXT_LENGTH} chars.',
+                'warning',
             )
             return body
 
         # Notify user that we are generating the card
-        await self._emit_notification(
-            __event_emitter__, "⚡ Generating Flash Card...", "info"
-        )
-        await self._emit_status(
-            __event_emitter__, "⚡ Flash Card: Starting generation...", done=False
-        )
+        await self._emit_notification(__event_emitter__, '⚡ Generating Flash Card...', 'info')
+        await self._emit_status(__event_emitter__, '⚡ Flash Card: Starting generation...', done=False)
 
         try:
             # 1. Extract information using LLM
             await self._emit_status(
                 __event_emitter__,
-                "⚡ Flash Card: Calling AI model to analyze content...",
+                '⚡ Flash Card: Calling AI model to analyze content...',
                 done=False,
             )
 
             user_ctx = self._get_user_context(__user__)
-            user_id = user_ctx["user_id"]
+            user_id = user_ctx['user_id']
             user_obj = Users.get_user_by_id(user_id)
 
-            target_model = (
-                self.valves.MODEL_ID if self.valves.MODEL_ID else body.get("model")
-            )
+            target_model = self.valves.MODEL_ID if self.valves.MODEL_ID else body.get('model')
 
             system_prompt = f"""
 You are a Flash Card Generation Expert, specializing in creating knowledge cards suitable for learning and memorization. Your task is to distill text into concise, easy-to-remember flashcards.
@@ -252,124 +240,102 @@ Important Principles:
 - Return ONLY the JSON object, do not include markdown formatting.
             """
 
-            prompt = f"Please refine the following text into a learning flashcard:\n\n{target_message}"
+            prompt = f'Please refine the following text into a learning flashcard:\n\n{target_message}'
 
             payload = {
-                "model": target_model,
-                "messages": [
-                    {"role": "system", "content": system_prompt},
-                    {"role": "user", "content": prompt},
+                'model': target_model,
+                'messages': [
+                    {'role': 'system', 'content': system_prompt},
+                    {'role': 'user', 'content': prompt},
                 ],
-                "stream": False,
+                'stream': False,
             }
 
             response = await generate_chat_completion(__request__, payload, user_obj)
-            content = response["choices"][0]["message"]["content"]
+            content = response['choices'][0]['message']['content']
 
             await self._emit_status(
                 __event_emitter__,
-                "⚡ Flash Card: AI analysis complete, parsing data...",
+                '⚡ Flash Card: AI analysis complete, parsing data...',
                 done=False,
             )
 
             # Parse JSON
             try:
                 # simple cleanup in case of markdown code blocks
-                if "```json" in content:
-                    content = content.split("```json")[1].split("```")[0].strip()
-                elif "```" in content:
-                    content = content.split("```")[1].split("```")[0].strip()
+                if '```json' in content:
+                    content = content.split('```json')[1].split('```')[0].strip()
+                elif '```' in content:
+                    content = content.split('```')[1].split('```')[0].strip()
 
                 card_data = json.loads(content)
             except Exception as e:
-                logger.error(f"Failed to parse JSON: {e}, content: {content}")
-                await self._emit_status(
-                    __event_emitter__, "❌ Flash Card: Data parsing failed", done=True
-                )
+                logger.error(f'Failed to parse JSON: {e}, content: {content}')
+                await self._emit_status(__event_emitter__, '❌ Flash Card: Data parsing failed', done=True)
                 await self._emit_notification(
                     __event_emitter__,
-                    "❌ Failed to generate card data, please try again.",
-                    "error",
+                    '❌ Failed to generate card data, please try again.',
+                    'error',
                 )
                 return body
 
             # 2. Generate HTML components
-            await self._emit_status(
-                __event_emitter__, "⚡ Flash Card: Rendering card...", done=False
-            )
+            await self._emit_status(__event_emitter__, '⚡ Flash Card: Rendering card...', done=False)
             card_content, card_style = self.generate_html_card_components(card_data)
 
             # 3. Append to message
             # Extract existing HTML if any
-            existing_html_block = ""
+            existing_html_block = ''
             match = re.search(
-                r"```html\s*(<!-- OPENWEBUI_PLUGIN_OUTPUT -->[\s\S]*?)```",
-                body["messages"][-1]["content"],
+                r'```html\s*(<!-- OPENWEBUI_PLUGIN_OUTPUT -->[\s\S]*?)```',
+                body['messages'][-1]['content'],
             )
             if match:
                 existing_html_block = match.group(1)
 
             if self.valves.CLEAR_PREVIOUS_HTML:
-                body["messages"][-1]["content"] = self._remove_existing_html(
-                    body["messages"][-1]["content"]
-                )
-                final_html = self._merge_html(
-                    "", card_content, card_style, "", self.valves.LANGUAGE
-                )
+                body['messages'][-1]['content'] = self._remove_existing_html(body['messages'][-1]['content'])
+                final_html = self._merge_html('', card_content, card_style, '', self.valves.LANGUAGE)
             else:
                 if existing_html_block:
-                    body["messages"][-1]["content"] = self._remove_existing_html(
-                        body["messages"][-1]["content"]
-                    )
+                    body['messages'][-1]['content'] = self._remove_existing_html(body['messages'][-1]['content'])
                     final_html = self._merge_html(
                         existing_html_block,
                         card_content,
                         card_style,
-                        "",
+                        '',
                         self.valves.LANGUAGE,
                     )
                 else:
-                    final_html = self._merge_html(
-                        "", card_content, card_style, "", self.valves.LANGUAGE
-                    )
+                    final_html = self._merge_html('', card_content, card_style, '', self.valves.LANGUAGE)
 
-            html_embed_tag = f"```html\n{final_html}\n```"
-            body["messages"][-1]["content"] += f"\n\n{html_embed_tag}"
+            html_embed_tag = f'```html\n{final_html}\n```'
+            body['messages'][-1]['content'] += f'\n\n{html_embed_tag}'
 
-            await self._emit_status(
-                __event_emitter__, "✅ Flash Card: Generation complete!", done=True
-            )
-            await self._emit_notification(
-                __event_emitter__, "⚡ Flash Card generated successfully!", "success"
-            )
+            await self._emit_status(__event_emitter__, '✅ Flash Card: Generation complete!', done=True)
+            await self._emit_notification(__event_emitter__, '⚡ Flash Card generated successfully!', 'success')
 
             return body
 
         except Exception as e:
-            logger.error(f"Error generating knowledge card: {e}")
-            await self._emit_status(
-                __event_emitter__, "❌ Flash Card: Generation failed", done=True
-            )
+            logger.error(f'Error generating knowledge card: {e}')
+            await self._emit_status(__event_emitter__, '❌ Flash Card: Generation failed', done=True)
             await self._emit_notification(
                 __event_emitter__,
-                f"❌ Error generating knowledge card: {str(e)}",
-                "error",
+                f'❌ Error generating knowledge card: {str(e)}',
+                'error',
             )
             return body
 
     async def _emit_status(self, emitter, description: str, done: bool = False):
         """Emits a status update event."""
         if self.valves.SHOW_STATUS and emitter:
-            await emitter(
-                {"type": "status", "data": {"description": description, "done": done}}
-            )
+            await emitter({'type': 'status', 'data': {'description': description, 'done': done}})
 
-    async def _emit_notification(self, emitter, content: str, ntype: str = "info"):
+    async def _emit_notification(self, emitter, content: str, ntype: str = 'info'):
         """Emits a notification event (info/success/warning/error)."""
         if emitter:
-            await emitter(
-                {"type": "notification", "data": {"type": ntype, "content": content}}
-            )
+            await emitter({'type': 'notification', 'data': {'type': ntype, 'content': content}})
 
     async def _emit_debug_log(self, emitter, title: str, data: dict):
         """Print structured debug logs in the browser console"""
@@ -387,14 +353,14 @@ Important Principles:
                 }})();
             """
 
-            await emitter({"type": "execute", "data": {"code": js_code}})
+            await emitter({'type': 'execute', 'data': {'code': js_code}})
         except Exception as e:
-            print(f"Error emitting debug log: {e}")
+            print(f'Error emitting debug log: {e}')
 
     def _remove_existing_html(self, content: str) -> str:
         """Removes existing plugin-generated HTML code blocks from the content."""
-        pattern = r"```html\s*<!-- OPENWEBUI_PLUGIN_OUTPUT -->[\s\S]*?```"
-        return re.sub(pattern, "", content).strip()
+        pattern = r'```html\s*<!-- OPENWEBUI_PLUGIN_OUTPUT -->[\s\S]*?```'
+        return re.sub(pattern, '', content).strip()
 
     def _extract_text_content(self, content) -> str:
         """Extract text from message content, supporting multimodal message formats"""
@@ -404,51 +370,51 @@ Important Principles:
             # Multimodal message: [{"type": "text", "text": "..."}, {"type": "image_url", ...}]
             text_parts = []
             for item in content:
-                if isinstance(item, dict) and item.get("type") == "text":
-                    text_parts.append(item.get("text", ""))
+                if isinstance(item, dict) and item.get('type') == 'text':
+                    text_parts.append(item.get('text', ''))
                 elif isinstance(item, str):
                     text_parts.append(item)
-            return "\n".join(text_parts)
-        return str(content) if content else ""
+            return '\n'.join(text_parts)
+        return str(content) if content else ''
 
     def _merge_html(
         self,
         existing_html_code: str,
         new_content: str,
-        new_styles: str = "",
-        new_scripts: str = "",
-        user_language: str = "en-US",
+        new_styles: str = '',
+        new_scripts: str = '',
+        user_language: str = 'en-US',
     ) -> str:
         """
         Merges new content into an existing HTML container, or creates a new one.
         """
         if (
-            "<!-- OPENWEBUI_PLUGIN_OUTPUT -->" in existing_html_code
-            and "<!-- CONTENT_INSERTION_POINT -->" in existing_html_code
+            '<!-- OPENWEBUI_PLUGIN_OUTPUT -->' in existing_html_code
+            and '<!-- CONTENT_INSERTION_POINT -->' in existing_html_code
         ):
             base_html = existing_html_code
-            base_html = re.sub(r"^```html\s*", "", base_html)
-            base_html = re.sub(r"\s*```$", "", base_html)
+            base_html = re.sub(r'^```html\s*', '', base_html)
+            base_html = re.sub(r'\s*```$', '', base_html)
         else:
-            base_html = HTML_WRAPPER_TEMPLATE.replace("{user_language}", user_language)
+            base_html = HTML_WRAPPER_TEMPLATE.replace('{user_language}', user_language)
 
         wrapped_content = f'<div class="plugin-item">\n{new_content}\n</div>'
 
         if new_styles:
             base_html = base_html.replace(
-                "/* STYLES_INSERTION_POINT */",
-                f"{new_styles}\n/* STYLES_INSERTION_POINT */",
+                '/* STYLES_INSERTION_POINT */',
+                f'{new_styles}\n/* STYLES_INSERTION_POINT */',
             )
 
         base_html = base_html.replace(
-            "<!-- CONTENT_INSERTION_POINT -->",
-            f"{wrapped_content}\n<!-- CONTENT_INSERTION_POINT -->",
+            '<!-- CONTENT_INSERTION_POINT -->',
+            f'{wrapped_content}\n<!-- CONTENT_INSERTION_POINT -->',
         )
 
         if new_scripts:
             base_html = base_html.replace(
-                "<!-- SCRIPTS_INSERTION_POINT -->",
-                f"{new_scripts}\n<!-- SCRIPTS_INSERTION_POINT -->",
+                '<!-- SCRIPTS_INSERTION_POINT -->',
+                f'{new_scripts}\n<!-- SCRIPTS_INSERTION_POINT -->',
             )
 
         return base_html.strip()
@@ -761,16 +727,16 @@ Important Principles:
         """
 
         # Generate tags HTML
-        tags_html = ""
-        if "tags" in data and data["tags"]:
-            for tag in data["tags"]:
+        tags_html = ''
+        if 'tags' in data and data['tags']:
+            for tag in data['tags']:
                 tags_html += f'<div class="card-tag"><span class="card-tag-label">#</span>{tag}</div>'
 
         # Generate key points HTML
-        points_html = ""
-        if "key_points" in data and data["key_points"]:
-            for point in data["key_points"]:
-                points_html += f"<li>{point}</li>"
+        points_html = ''
+        if 'key_points' in data and data['key_points']:
+            for point in data['key_points']:
+                points_html += f'<li>{point}</li>'
 
         # Build the card HTML structure
         content = f"""

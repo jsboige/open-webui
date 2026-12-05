@@ -45,13 +45,13 @@ FUNCTIONS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'commun
 
 # Tenants for multi-tenant deployment
 TENANTS = {
-    "myia": ("MYIA_URL", "MYIA_EMAIL", "MYIA_PASSWORD"),
-    "epf": ("EPF_URL", "EPF_EMAIL", "EPF_PASSWORD"),
-    "epf-genai": ("EPF_GENAI_URL", "EPF_GENAI_EMAIL", "EPF_GENAI_PASSWORD"),
-    "ece": ("ECE_URL", "ECE_EMAIL", "ECE_PASSWORD"),
-    "esg": ("ESG_URL", "ESG_EMAIL", "ESG_PASSWORD"),
-    "epita": ("EPITA_URL", "EPITA_EMAIL", "EPITA_PASSWORD"),
-    "pauwels": ("PAUWELS_URL", "PAUWELS_EMAIL", "PAUWELS_PASSWORD"),
+    'myia': ('MYIA_URL', 'MYIA_EMAIL', 'MYIA_PASSWORD'),
+    'epf': ('EPF_URL', 'EPF_EMAIL', 'EPF_PASSWORD'),
+    'epf-genai': ('EPF_GENAI_URL', 'EPF_GENAI_EMAIL', 'EPF_GENAI_PASSWORD'),
+    'ece': ('ECE_URL', 'ECE_EMAIL', 'ECE_PASSWORD'),
+    'esg': ('ESG_URL', 'ESG_EMAIL', 'ESG_PASSWORD'),
+    'epita': ('EPITA_URL', 'EPITA_EMAIL', 'EPITA_PASSWORD'),
+    'pauwels': ('PAUWELS_URL', 'PAUWELS_EMAIL', 'PAUWELS_PASSWORD'),
 }
 
 
@@ -64,15 +64,13 @@ def load_env(env_path):
             if not line or line.startswith('#') or '=' not in line:
                 continue
             key, _, value = line.partition('=')
-            os.environ.setdefault(key.strip(), value.strip().strip("'\""))
+            os.environ.setdefault(key.strip(), value.strip().strip('\'"'))
 
 
 def authenticate(base_url, email, password):
     data = json.dumps({'email': email, 'password': password}).encode()
     req = urllib.request.Request(
-        f'{base_url}/api/v1/auths/signin',
-        data=data,
-        headers={'Content-Type': 'application/json'}
+        f'{base_url}/api/v1/auths/signin', data=data, headers={'Content-Type': 'application/json'}
     )
     resp = urllib.request.urlopen(req)
     return json.load(resp)['token']
@@ -80,10 +78,7 @@ def authenticate(base_url, email, password):
 
 def get_existing_functions(base_url, token):
     """Fetch list of existing function IDs."""
-    req = urllib.request.Request(
-        f'{base_url}/api/v1/functions/',
-        headers={'Authorization': f'Bearer {token}'}
-    )
+    req = urllib.request.Request(f'{base_url}/api/v1/functions/', headers={'Authorization': f'Bearer {token}'})
     resp = urllib.request.urlopen(req)
     functions = json.load(resp)
     return {f['id']: f['name'] for f in functions}
@@ -91,10 +86,7 @@ def get_existing_functions(base_url, token):
 
 def get_existing_tools(base_url, token):
     """Fetch list of existing tool IDs."""
-    req = urllib.request.Request(
-        f'{base_url}/api/v1/tools/',
-        headers={'Authorization': f'Bearer {token}'}
-    )
+    req = urllib.request.Request(f'{base_url}/api/v1/tools/', headers={'Authorization': f'Bearer {token}'})
     resp = urllib.request.urlopen(req)
     tools = json.load(resp)
     return {t['id']: t['name'] for t in tools}
@@ -125,20 +117,12 @@ def _api_endpoint(base_url, func_type, suffix):
 
 def create_function(base_url, token, func_id, name, content, meta=None, func_type='filter'):
     """Create a new function or tool via the API."""
-    payload = {
-        'id': func_id,
-        'name': name,
-        'content': content,
-        'meta': meta or {}
-    }
+    payload = {'id': func_id, 'name': name, 'content': content, 'meta': meta or {}}
     data = json.dumps(payload).encode()
     req = urllib.request.Request(
         _api_endpoint(base_url, func_type, 'create'),
         data=data,
-        headers={
-            'Authorization': f'Bearer {token}',
-            'Content-Type': 'application/json'
-        }
+        headers={'Authorization': f'Bearer {token}', 'Content-Type': 'application/json'},
     )
     resp = urllib.request.urlopen(req)
     return json.load(resp)
@@ -146,20 +130,12 @@ def create_function(base_url, token, func_id, name, content, meta=None, func_typ
 
 def update_function(base_url, token, func_id, name, content, meta=None, func_type='filter'):
     """Update an existing function or tool via the API."""
-    payload = {
-        'id': func_id,
-        'name': name,
-        'content': content,
-        'meta': meta or {}
-    }
+    payload = {'id': func_id, 'name': name, 'content': content, 'meta': meta or {}}
     data = json.dumps(payload).encode()
     req = urllib.request.Request(
         _api_endpoint(base_url, func_type, f'id/{func_id}/update'),
         data=data,
-        headers={
-            'Authorization': f'Bearer {token}',
-            'Content-Type': 'application/json'
-        }
+        headers={'Authorization': f'Bearer {token}', 'Content-Type': 'application/json'},
     )
     resp = urllib.request.urlopen(req)
     return json.load(resp)
@@ -170,11 +146,8 @@ def toggle_function_global(base_url, token, func_id):
     req = urllib.request.Request(
         f'{base_url}/api/v1/functions/id/{func_id}/toggle/global',
         data=b'',
-        headers={
-            'Authorization': f'Bearer {token}',
-            'Content-Type': 'application/json'
-        },
-        method='POST'
+        headers={'Authorization': f'Bearer {token}', 'Content-Type': 'application/json'},
+        method='POST',
     )
     resp = urllib.request.urlopen(req)
     return json.load(resp)
@@ -191,14 +164,14 @@ def install_on_tenant(base_url, email, password, functions_to_install, make_glob
         existing = existing_tools if func_type == 'tool' else existing_functions
         try:
             if func_id in existing:
-                print(f"    [{func_type}] {func_name}: Updating...", end=" ", flush=True)
+                print(f'    [{func_type}] {func_name}: Updating...', end=' ', flush=True)
                 update_function(base_url, token, func_id, func_name, source, meta, func_type)
-                print("OK")
+                print('OK')
                 results[func_id] = 'updated'
             else:
-                print(f"    [{func_type}] {func_name}: Creating...", end=" ", flush=True)
+                print(f'    [{func_type}] {func_name}: Creating...', end=' ', flush=True)
                 create_function(base_url, token, func_id, func_name, source, meta, func_type)
-                print("OK")
+                print('OK')
                 results[func_id] = 'created'
 
             if make_global and func_type != 'tool':
@@ -206,10 +179,10 @@ def install_on_tenant(base_url, email, password, functions_to_install, make_glob
 
         except urllib.error.HTTPError as e:
             error_body = e.read().decode()[:300]
-            print(f"ERROR HTTP {e.code}: {error_body}")
+            print(f'ERROR HTTP {e.code}: {error_body}')
             results[func_id] = f'error: {e.code}'
         except Exception as e:
-            print(f"ERROR: {e}")
+            print(f'ERROR: {e}')
             results[func_id] = f'error: {e}'
 
     return results
@@ -218,12 +191,13 @@ def install_on_tenant(base_url, email, password, functions_to_install, make_glob
 def main():
     parser = argparse.ArgumentParser(description='Install community functions into Open WebUI')
     parser.add_argument('--dry-run', action='store_true', help='Show plan without executing')
-    parser.add_argument('--global', dest='make_global', action='store_true',
-                        help='Enable functions globally after installation')
-    parser.add_argument('--functions', nargs='+',
-                        help='Only install these functions (by ID)')
-    parser.add_argument('--tenant', default='myia',
-                        help='Tenant to install on (default: myia, use "all" for all tenants)')
+    parser.add_argument(
+        '--global', dest='make_global', action='store_true', help='Enable functions globally after installation'
+    )
+    parser.add_argument('--functions', nargs='+', help='Only install these functions (by ID)')
+    parser.add_argument(
+        '--tenant', default='myia', help='Tenant to install on (default: myia, use "all" for all tenants)'
+    )
     args = parser.parse_args()
 
     # Load credentials
@@ -239,7 +213,7 @@ def main():
             continue
         filepath = os.path.join(FUNCTIONS_DIR, filename)
         if not os.path.exists(filepath):
-            print(f"  WARNING: File not found: {filepath}")
+            print(f'  WARNING: File not found: {filepath}')
             continue
         with open(filepath, 'r', encoding='utf-8') as f:
             source = f.read()
@@ -247,12 +221,12 @@ def main():
         meta.setdefault('description', f'{func_name} ({func_type})')
         functions_to_install.append((func_id, func_name, func_type, source, meta))
 
-    print(f"=== Functions to install: {len(functions_to_install)} ===")
+    print(f'=== Functions to install: {len(functions_to_install)} ===')
     for func_id, func_name, func_type, _, meta in functions_to_install:
-        print(f"  [{func_type}] {func_name} (id={func_id}) — {meta.get('description', '')[:80]}")
+        print(f'  [{func_type}] {func_name} (id={func_id}) — {meta.get("description", "")[:80]}')
 
     if args.dry_run:
-        print("\n=== DRY RUN: No changes made ===")
+        print('\n=== DRY RUN: No changes made ===')
         return
 
     # Determine tenants
@@ -267,7 +241,7 @@ def main():
             email = os.environ.get('MYIA_EMAIL')
             password = os.environ.get('MYIA_PASSWORD')
             if not email or not password:
-                print("ERROR: credentials not found")
+                print('ERROR: credentials not found')
                 sys.exit(1)
             tenants_to_process = [('myia', ('MYIA_URL', 'MYIA_EMAIL', 'MYIA_PASSWORD'))]
 
@@ -278,26 +252,26 @@ def main():
         pwd = os.environ.get(pwd_key, '')
 
         if not url or not email or not pwd:
-            print(f"\n  {tenant_name}: SKIP (missing credentials)")
+            print(f'\n  {tenant_name}: SKIP (missing credentials)')
             continue
 
-        print(f"\n=== {tenant_name}: {url} ===")
+        print(f'\n=== {tenant_name}: {url} ===')
         try:
             results = install_on_tenant(url, email, pwd, functions_to_install, args.make_global)
             all_results[tenant_name] = results
         except Exception as e:
-            print(f"  FAILED: {e}")
+            print(f'  FAILED: {e}')
             all_results[tenant_name] = {'_error': str(e)}
 
     # Summary
-    print("\n" + "=" * 60)
-    print("SUMMARY")
-    print("=" * 60)
+    print('\n' + '=' * 60)
+    print('SUMMARY')
+    print('=' * 60)
     for tenant_name, results in all_results.items():
-        print(f"\n  {tenant_name}:")
+        print(f'\n  {tenant_name}:')
         for func_id, status in results.items():
-            print(f"    {func_id}: {status}")
-    print("=" * 60)
+            print(f'    {func_id}: {status}')
+    print('=' * 60)
 
 
 if __name__ == '__main__':

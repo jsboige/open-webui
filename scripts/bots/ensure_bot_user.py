@@ -30,38 +30,30 @@ async def ensure(email: str, password: str, name: str) -> str:
     # UPDATE makes psycopg fail with "cannot adapt type 'coroutine'".
     hashed = await get_password_hash(password)
     async with get_async_db_context() as db:
-        existing = (
-            await db.execute(select(User).filter(User.email == email))
-        ).scalar_one_or_none()
+        existing = (await db.execute(select(User).filter(User.email == email))).scalar_one_or_none()
         if existing:
-            await db.execute(
-                update(Auth).filter_by(id=existing.id).values(password=hashed, active=True)
-            )
-            new_role = "user" if existing.role == "pending" else existing.role
-            await db.execute(
-                update(User).filter_by(id=existing.id).values(role=new_role)
-            )
+            await db.execute(update(Auth).filter_by(id=existing.id).values(password=hashed, active=True))
+            new_role = 'user' if existing.role == 'pending' else existing.role
+            await db.execute(update(User).filter_by(id=existing.id).values(role=new_role))
             await db.commit()
-            return f"UPDATED id={existing.id} role={new_role}"
+            return f'UPDATED id={existing.id} role={new_role}'
 
-    user = await Auths().insert_new_auth(
-        email=email, password=hashed, name=name, role="user"
-    )
+    user = await Auths().insert_new_auth(email=email, password=hashed, name=name, role='user')
     if user is None:
-        raise RuntimeError("insert_new_auth returned None")
-    return f"CREATED id={user.id}"
+        raise RuntimeError('insert_new_auth returned None')
+    return f'CREATED id={user.id}'
 
 
 def main():
-    email = os.environ.get("BOT_EMAIL", "").strip()
-    password = os.environ.get("BOT_PASSWORD", "").strip()
-    name = os.environ.get("BOT_NAME", "Channel Bot").strip()
+    email = os.environ.get('BOT_EMAIL', '').strip()
+    password = os.environ.get('BOT_PASSWORD', '').strip()
+    name = os.environ.get('BOT_NAME', 'Channel Bot').strip()
     if not email or not password:
-        print("ERROR: BOT_EMAIL and BOT_PASSWORD env vars required", file=sys.stderr)
+        print('ERROR: BOT_EMAIL and BOT_PASSWORD env vars required', file=sys.stderr)
         sys.exit(1)
     result = asyncio.run(ensure(email, password, name))
     print(result)
 
 
-if __name__ == "__main__":
+if __name__ == '__main__':
     main()

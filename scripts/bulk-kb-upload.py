@@ -23,6 +23,7 @@ import urllib.error
 import mimetypes
 import uuid
 
+
 # Load .env file manually (no dotenv dependency)
 def load_env(env_path):
     if not os.path.exists(env_path):
@@ -34,7 +35,7 @@ def load_env(env_path):
                 continue
             key, _, value = line.partition('=')
             key = key.strip()
-            value = value.strip().strip("'\"")
+            value = value.strip().strip('\'"')
             os.environ.setdefault(key, value)
 
 
@@ -42,9 +43,7 @@ def authenticate(base_url, email, password):
     """Sign in and return JWT token."""
     data = json.dumps({'email': email, 'password': password}).encode()
     req = urllib.request.Request(
-        f'{base_url}/api/v1/auths/signin',
-        data=data,
-        headers={'Content-Type': 'application/json'}
+        f'{base_url}/api/v1/auths/signin', data=data, headers={'Content-Type': 'application/json'}
     )
     resp = urllib.request.urlopen(req)
     return json.load(resp)['token']
@@ -83,12 +82,7 @@ def upload_file(base_url, token, file_path):
     body, ct = multipart_encode({}, {'file': (filename, file_data, content_type)})
 
     req = urllib.request.Request(
-        f'{base_url}/api/v1/files/',
-        data=body,
-        headers={
-            'Authorization': f'Bearer {token}',
-            'Content-Type': ct
-        }
+        f'{base_url}/api/v1/files/', data=body, headers={'Authorization': f'Bearer {token}', 'Content-Type': ct}
     )
     resp = urllib.request.urlopen(req, timeout=120)
     result = json.load(resp)
@@ -102,10 +96,7 @@ def check_file_ready(base_url, token, file_id):
     has a collection_name in meta (fully processed) or if data.content
     exists (text extracted, ready to add to KB).
     """
-    req = urllib.request.Request(
-        f'{base_url}/api/v1/files/{file_id}',
-        headers={'Authorization': f'Bearer {token}'}
-    )
+    req = urllib.request.Request(f'{base_url}/api/v1/files/{file_id}', headers={'Authorization': f'Bearer {token}'})
     try:
         resp = urllib.request.urlopen(req, timeout=30)
         result = json.load(resp)
@@ -146,10 +137,7 @@ def add_file_to_kb(base_url, token, kb_id, file_id):
     req = urllib.request.Request(
         f'{base_url}/api/v1/knowledge/{kb_id}/file/add',
         data=data,
-        headers={
-            'Authorization': f'Bearer {token}',
-            'Content-Type': 'application/json'
-        }
+        headers={'Authorization': f'Bearer {token}', 'Content-Type': 'application/json'},
     )
     resp = urllib.request.urlopen(req, timeout=600)
     return json.load(resp)
@@ -175,7 +163,7 @@ def main():
     password = os.environ.get('MYIA_PASSWORD')
 
     if not email or not password:
-        print("ERROR: MYIA_EMAIL and MYIA_PASSWORD must be set in .env")
+        print('ERROR: MYIA_EMAIL and MYIA_PASSWORD must be set in .env')
         sys.exit(1)
 
     # Find PDFs
@@ -194,34 +182,31 @@ def main():
         size = os.path.getsize(f)
         if size > max_bytes:
             skipped_size += 1
-            print(f"  SKIP (too large: {size/1024/1024:.1f} MB): {os.path.basename(f)}")
+            print(f'  SKIP (too large: {size / 1024 / 1024:.1f} MB): {os.path.basename(f)}')
         else:
             filtered.append(f)
 
-    print(f"\nFound {len(filtered)} PDFs to upload ({skipped_size} skipped for size > {args.max_size_mb} MB)")
+    print(f'\nFound {len(filtered)} PDFs to upload ({skipped_size} skipped for size > {args.max_size_mb} MB)')
     total_size = sum(os.path.getsize(f) for f in filtered)
-    print(f"Total size: {total_size/1024/1024:.1f} MB")
+    print(f'Total size: {total_size / 1024 / 1024:.1f} MB')
 
     if args.dry_run:
         for f in filtered:
             size = os.path.getsize(f) / 1024 / 1024
-            print(f"  {size:6.1f} MB  {os.path.basename(f)}")
-        print(f"\nDry run complete. Use without --dry-run to upload.")
+            print(f'  {size:6.1f} MB  {os.path.basename(f)}')
+        print(f'\nDry run complete. Use without --dry-run to upload.')
         return
 
     # Authenticate
-    print(f"\nAuthenticating to {base_url}...")
+    print(f'\nAuthenticating to {base_url}...')
     token = authenticate(base_url, email, password)
-    print("OK")
+    print('OK')
 
     # Get existing file names for skip-existing logic
     existing_files = {}
     if args.skip_existing:
-        print("Fetching existing files...")
-        req = urllib.request.Request(
-            f'{base_url}/api/v1/files/',
-            headers={'Authorization': f'Bearer {token}'}
-        )
+        print('Fetching existing files...')
+        req = urllib.request.Request(f'{base_url}/api/v1/files/', headers={'Authorization': f'Bearer {token}'})
         resp = urllib.request.urlopen(req, timeout=60)
         file_data = json.load(resp)
         file_list = file_data if isinstance(file_data, list) else file_data.get('files', file_data.get('data', []))
@@ -230,7 +215,7 @@ def main():
             name = meta.get('name', f.get('filename', ''))
             if name:
                 existing_files[name] = f['id']
-        print(f"  {len(existing_files)} existing files found")
+        print(f'  {len(existing_files)} existing files found')
 
     # Upload each file
     succeeded = 0
@@ -241,63 +226,63 @@ def main():
     for i, pdf_path in enumerate(filtered, 1):
         filename = os.path.basename(pdf_path)
         size_mb = os.path.getsize(pdf_path) / 1024 / 1024
-        print(f"\n[{i}/{len(filtered)}] {filename} ({size_mb:.1f} MB)")
+        print(f'\n[{i}/{len(filtered)}] {filename} ({size_mb:.1f} MB)')
 
         # Skip if already uploaded
         if args.skip_existing and filename in existing_files:
             existing_id = existing_files[filename]
-            print(f"  Already uploaded (id={existing_id[:8]}...), adding to KB...")
+            print(f'  Already uploaded (id={existing_id[:8]}...), adding to KB...')
             try:
                 add_file_to_kb(base_url, token, args.kb_id, existing_id)
-                print("  OK (reused)")
+                print('  OK (reused)')
                 succeeded += 1
                 skipped += 1
                 results.append({'file': filename, 'status': 'reused', 'file_id': existing_id})
             except urllib.error.HTTPError as e:
                 error_body = e.read().decode()[:200]
                 if '409' in str(e.code) or 'already exists' in error_body.lower():
-                    print(f"  Already in KB, skipping")
+                    print(f'  Already in KB, skipping')
                     succeeded += 1
                     skipped += 1
                 else:
-                    print(f"  HTTP {e.code}: {error_body}")
+                    print(f'  HTTP {e.code}: {error_body}')
                     failed += 1
             except Exception as e:
-                print(f"  ERROR adding existing: {e}")
+                print(f'  ERROR adding existing: {e}')
                 failed += 1
             continue
 
         try:
             # Upload
-            print(f"  Uploading...", end=" ", flush=True)
+            print(f'  Uploading...', end=' ', flush=True)
             file_id, stored_name = upload_file(base_url, token, pdf_path)
-            print(f"OK (id={file_id[:8]}...)")
+            print(f'OK (id={file_id[:8]}...)')
 
             # Wait for processing
-            print(f"  Processing...", end=" ", flush=True)
+            print(f'  Processing...', end=' ', flush=True)
             ok, detail = wait_for_processing(base_url, token, file_id)
             if not ok:
-                print(f"FAILED: {detail}")
+                print(f'FAILED: {detail}')
                 failed += 1
                 results.append({'file': filename, 'status': 'process_failed', 'error': detail})
                 continue
-            print(f"OK ({detail})")
+            print(f'OK ({detail})')
 
             # Add to KB
-            print(f"  Adding to KB...", end=" ", flush=True)
+            print(f'  Adding to KB...', end=' ', flush=True)
             add_file_to_kb(base_url, token, args.kb_id, file_id)
-            print("OK")
+            print('OK')
 
             succeeded += 1
             results.append({'file': filename, 'status': 'ok', 'file_id': file_id})
 
         except urllib.error.HTTPError as e:
             error_body = e.read().decode()[:200]
-            print(f"  HTTP {e.code}: {error_body}")
+            print(f'  HTTP {e.code}: {error_body}')
             failed += 1
             results.append({'file': filename, 'status': 'http_error', 'error': f'{e.code}: {error_body}'})
         except Exception as e:
-            print(f"  ERROR: {e}")
+            print(f'  ERROR: {e}')
             failed += 1
             results.append({'file': filename, 'status': 'error', 'error': str(e)})
 
@@ -306,15 +291,15 @@ def main():
             time.sleep(args.delay)
 
     # Summary
-    print("\n" + "=" * 60)
-    print(f"Upload complete: {succeeded} succeeded ({skipped} reused), {failed} failed, {len(filtered)} total")
-    print("=" * 60)
+    print('\n' + '=' * 60)
+    print(f'Upload complete: {succeeded} succeeded ({skipped} reused), {failed} failed, {len(filtered)} total')
+    print('=' * 60)
 
     if failed > 0:
-        print("\nFailed files:")
+        print('\nFailed files:')
         for r in results:
             if r['status'] != 'ok':
-                print(f"  - {r['file']}: {r.get('error', 'unknown')}")
+                print(f'  - {r["file"]}: {r.get("error", "unknown")}')
 
 
 if __name__ == '__main__':

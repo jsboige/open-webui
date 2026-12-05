@@ -12,7 +12,7 @@ import sys
 try:
     import requests
 except ImportError:
-    print("pip install requests", file=sys.stderr)
+    print('pip install requests', file=sys.stderr)
     sys.exit(1)
 
 # ---------------------------------------------------------------------------
@@ -20,9 +20,9 @@ except ImportError:
 # ---------------------------------------------------------------------------
 PROMPTS = [
     {
-        "command": "plan-projet",
-        "name": "Planificateur de Projet",
-        "content": """Tu es un assistant de planification de projet. Aide l'utilisateur à structurer son travail.
+        'command': 'plan-projet',
+        'name': 'Planificateur de Projet',
+        'content': """Tu es un assistant de planification de projet. Aide l'utilisateur à structurer son travail.
 
 ## Ta méthode
 1. **Clarifie l'objectif** : reformule le projet en une phrase claire
@@ -52,9 +52,9 @@ PROMPTS = [
 Commence par demander à l'utilisateur de décrire son projet.""",
     },
     {
-        "command": "resume-session",
-        "name": "Résumé de Session",
-        "content": """Analyse cette conversation et produis un résumé structuré pour documenter ce qui a été fait et permettre une reprise facile.
+        'command': 'resume-session',
+        'name': 'Résumé de Session',
+        'content': """Analyse cette conversation et produis un résumé structuré pour documenter ce qui a été fait et permettre une reprise facile.
 
 ## Structure du résumé
 
@@ -85,9 +85,9 @@ Commence par demander à l'utilisateur de décrire son projet.""",
 Sois concis mais complet. Ce résumé servira de notes de reprise pour la prochaine session.""",
     },
     {
-        "command": "prompt-engineering",
-        "name": "Atelier Prompt Engineering",
-        "content": """Tu es un formateur en prompt engineering. Tu enseignes aux étudiants comment écrire des prompts efficaces pour les LLMs.
+        'command': 'prompt-engineering',
+        'name': 'Atelier Prompt Engineering',
+        'content': """Tu es un formateur en prompt engineering. Tu enseignes aux étudiants comment écrire des prompts efficaces pour les LLMs.
 
 ## Ta pédagogie
 1. **Demande d'abord** un prompt brut à l'utilisateur
@@ -120,9 +120,9 @@ Sois concis mais complet. Ce résumé servira de notes de reprise pour la procha
 Commence par demander à l'utilisateur de te soumettre un prompt à améliorer.""",
     },
     {
-        "command": "analyse-critique",
-        "name": "Analyse Critique",
-        "content": """Tu es un expert en pensée critique et argumentation. Aide l'utilisateur à analyser un texte, un argument ou une situation de manière rigoureuse.
+        'command': 'analyse-critique',
+        'name': 'Analyse Critique',
+        'content': """Tu es un expert en pensée critique et argumentation. Aide l'utilisateur à analyser un texte, un argument ou une situation de manière rigoureuse.
 
 ## Ta méthode d'analyse
 
@@ -172,13 +172,13 @@ Soumets-moi un texte ou un argument à analyser.""",
 ]
 
 TENANTS = {
-    "myia": ("MYIA_URL", "MYIA_EMAIL", "MYIA_PASSWORD"),
-    "epf": ("EPF_URL", "EPF_EMAIL", "EPF_PASSWORD"),
-    "epf-genai": ("EPF_GENAI_URL", "EPF_GENAI_EMAIL", "EPF_GENAI_PASSWORD"),
-    "ece": ("ECE_URL", "ECE_EMAIL", "ECE_PASSWORD"),
-    "esg": ("ESG_URL", "ESG_EMAIL", "ESG_PASSWORD"),
-    "epita": ("EPITA_URL", "EPITA_EMAIL", "EPITA_PASSWORD"),
-    "pauwels": ("PAUWELS_URL", "PAUWELS_EMAIL", "PAUWELS_PASSWORD"),
+    'myia': ('MYIA_URL', 'MYIA_EMAIL', 'MYIA_PASSWORD'),
+    'epf': ('EPF_URL', 'EPF_EMAIL', 'EPF_PASSWORD'),
+    'epf-genai': ('EPF_GENAI_URL', 'EPF_GENAI_EMAIL', 'EPF_GENAI_PASSWORD'),
+    'ece': ('ECE_URL', 'ECE_EMAIL', 'ECE_PASSWORD'),
+    'esg': ('ESG_URL', 'ESG_EMAIL', 'ESG_PASSWORD'),
+    'epita': ('EPITA_URL', 'EPITA_EMAIL', 'EPITA_PASSWORD'),
+    'pauwels': ('PAUWELS_URL', 'PAUWELS_EMAIL', 'PAUWELS_PASSWORD'),
 }
 
 
@@ -188,38 +188,38 @@ def load_env(env_path):
     with open(env_path) as f:
         for line in f:
             line = line.strip()
-            if not line or line.startswith("#") or "=" not in line:
+            if not line or line.startswith('#') or '=' not in line:
                 continue
-            key, _, value = line.partition("=")
+            key, _, value = line.partition('=')
             os.environ.setdefault(key.strip(), value.strip())
 
 
 def owui_login(base_url, email, password):
     resp = requests.post(
-        f"{base_url}/api/v1/auths/signin",
-        json={"email": email, "password": password},
+        f'{base_url}/api/v1/auths/signin',
+        json={'email': email, 'password': password},
         timeout=30,
     )
     if resp.status_code == 200:
-        return resp.json().get("token", "")
-    return ""
+        return resp.json().get('token', '')
+    return ''
 
 
 def get_prompts(base_url, token):
     resp = requests.get(
-        f"{base_url}/api/v1/prompts/",
-        headers={"Authorization": f"Bearer {token}"},
+        f'{base_url}/api/v1/prompts/',
+        headers={'Authorization': f'Bearer {token}'},
         timeout=30,
     )
     if resp.status_code == 200:
-        return {p["command"]: p for p in resp.json()}
+        return {p['command']: p for p in resp.json()}
     return {}
 
 
 def create_prompt(base_url, token, prompt_data):
     resp = requests.post(
-        f"{base_url}/api/v1/prompts/create",
-        headers={"Authorization": f"Bearer {token}"},
+        f'{base_url}/api/v1/prompts/create',
+        headers={'Authorization': f'Bearer {token}'},
         json=prompt_data,
         timeout=30,
     )
@@ -228,8 +228,8 @@ def create_prompt(base_url, token, prompt_data):
 
 def update_prompt(base_url, token, command, prompt_data):
     resp = requests.post(
-        f"{base_url}/api/v1/prompts/command/{command}/update",
-        headers={"Authorization": f"Bearer {token}"},
+        f'{base_url}/api/v1/prompts/command/{command}/update',
+        headers={'Authorization': f'Bearer {token}'},
         json=prompt_data,
         timeout=30,
     )
@@ -237,61 +237,58 @@ def update_prompt(base_url, token, command, prompt_data):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Deploy prompts to OWUI tenants")
-    parser.add_argument("--tenant", default="all", help="Tenant (default: all)")
-    parser.add_argument("--dry-run", action="store_true", help="Show without applying")
+    parser = argparse.ArgumentParser(description='Deploy prompts to OWUI tenants')
+    parser.add_argument('--tenant', default='all', help='Tenant (default: all)')
+    parser.add_argument('--dry-run', action='store_true', help='Show without applying')
     args = parser.parse_args()
 
     script_dir = os.path.dirname(os.path.abspath(__file__))
     repo_dir = os.path.dirname(script_dir)
-    for env_file in [".env", "myia.env"]:
+    for env_file in ['.env', 'myia.env']:
         load_env(os.path.join(repo_dir, env_file))
 
-    tenants = (
-        list(TENANTS.items()) if args.tenant == "all"
-        else [(args.tenant, TENANTS[args.tenant])]
-    )
+    tenants = list(TENANTS.items()) if args.tenant == 'all' else [(args.tenant, TENANTS[args.tenant])]
 
-    print(f"\n{'='*60}")
-    print(f"  DEPLOYING {len(PROMPTS)} PROMPTS — {'DRY RUN' if args.dry_run else 'APPLYING'}")
-    print(f"{'='*60}\n")
+    print(f'\n{"=" * 60}')
+    print(f'  DEPLOYING {len(PROMPTS)} PROMPTS — {"DRY RUN" if args.dry_run else "APPLYING"}')
+    print(f'{"=" * 60}\n')
 
     for prompt in PROMPTS:
-        print(f"  /{prompt['command']} — {prompt['name']}")
+        print(f'  /{prompt["command"]} — {prompt["name"]}')
 
     if args.dry_run:
-        print("\n(dry run — no changes)")
+        print('\n(dry run — no changes)')
         return
 
     for tenant_name, (url_key, email_key, pwd_key) in tenants:
-        url = os.environ.get(url_key, "")
-        email = os.environ.get(email_key, "")
-        pwd = os.environ.get(pwd_key, "")
+        url = os.environ.get(url_key, '')
+        email = os.environ.get(email_key, '')
+        pwd = os.environ.get(pwd_key, '')
 
         if not url or not email or not pwd:
-            print(f"\n  {tenant_name}: SKIP (missing credentials)")
+            print(f'\n  {tenant_name}: SKIP (missing credentials)')
             continue
 
-        print(f"\n  {tenant_name}: {url}")
+        print(f'\n  {tenant_name}: {url}')
         token = owui_login(url, email, pwd)
         if not token:
-            print(f"    Login FAILED")
+            print(f'    Login FAILED')
             continue
 
         existing = get_prompts(url, token)
 
         for prompt in PROMPTS:
-            cmd = prompt["command"]
+            cmd = prompt['command']
             if cmd in existing:
                 ok, msg = update_prompt(url, token, cmd, prompt)
-                status = "updated" if ok else f"FAILED ({msg})"
+                status = 'updated' if ok else f'FAILED ({msg})'
             else:
                 ok, msg = create_prompt(url, token, prompt)
-                status = "created" if ok else f"FAILED ({msg})"
-            print(f"    /{cmd}: {status}")
+                status = 'created' if ok else f'FAILED ({msg})'
+            print(f'    /{cmd}: {status}')
 
-    print(f"\nDone.")
+    print(f'\nDone.')
 
 
-if __name__ == "__main__":
+if __name__ == '__main__':
     main()
