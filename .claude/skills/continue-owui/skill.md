@@ -1,6 +1,6 @@
 # Skill: Continue OWUI - Resume Planned Work from Roadmap
 
-**Version:** 1.0.0
+**Version:** 1.1.0 (2026-12-05 — roadmap state, working branch, harness constraints)
 **Usage:** `/continue-owui`
 
 ---
@@ -30,9 +30,10 @@ git status
 gh issue list --repo jsboige/open-webui --state open --json number,title,labels,body --limit 20
 ```
 
-### Phase 2: Dependency Resolution
+### Phase 2: Issue Selection
 
-**Issue dependency graph:**
+**State of the original roadmap (2026-12-05):** #1-#6, #8, #10 and #12 are **closed** — the graph below is kept for history only. `gh issue list --state open` is the source of truth; as of 2026-12-05 the open set is #9 (Phase 2c, user-gated), #11 (stale audit, to close — registry), #13 (Paperfold study, user-gated), #14 (EPF dossier coordination, waiting on the school), #16 (fork CI debt).
+
 ```
 #1 (packages DS) ──┬── #2 (ACL) ──┬── #4 (per-school images)
                    │               ├── #5 (per-tenant isolation)
@@ -41,11 +42,13 @@ gh issue list --repo jsboige/open-webui --state open --json number,title,labels,
 ```
 
 **Rules:**
-- An issue is "ready" if all its dependencies are closed
-- Pick the lowest-numbered ready issue
-- If multiple are ready, prefer the one with highest impact (P1 > P2 > P3)
 
-**Dependency map (issue# → depends on):**
+- An issue is "ready" when nothing outside the lane blocks it **and** no user arbitration is pending on it (see `memory/user-question-registry.md` — a gated issue is not worked without its answer)
+- Among ready issues, prefer the one the lane owns end-to-end and that needs no production change
+- An issue whose only remaining criterion belongs to someone else (upstream, another lane, the user) gets an explicit dated note on the issue, not a re-scan every cycle
+
+**Historical dependency map (all closed):**
+
 ```
 1 → []
 2 → [1]
@@ -61,48 +64,26 @@ gh issue list --repo jsboige/open-webui --state open --json number,title,labels,
 
 1. Read the full issue body (`gh issue view <N> --repo jsboige/open-webui`)
 2. Check if any preparatory work was already done (grep MEMORY.md, check files)
-3. If the task is complex (multi-file, architectural decision needed): **enter plan mode**
+3. If the task is complex (multi-file, architectural decision needed): write the plan to a scratchpad and split the work into reviewable commits — **plan mode is denied in this harness**; a decision that needs the user goes to the question registry, it does not block
 4. If the task is straightforward: proceed directly
 
-**Always create a TodoWrite list** tracking sub-steps of the current issue.
+**Track sub-steps in a turn-local ledger** (TodoWrite is not available in this harness).
 
 ### Phase 4: Implementation
 
-**General patterns by issue type:**
-
-**#1 - Dockerfile custom (data science packages):**
-- Create `dockerfiles/open-terminal-ds/Dockerfile`
-- Build locally, test imports
-- Update docker-compose-myia.yaml
-- Redeploy and verify
-
-**#2 - ACL configuration:**
-- Study `access_grants` format in OWUI source
-- List existing groups per tenant
-- Configure via API
-- Update configure-tenant.py if needed
-
-**#3 - sk-agent + Terminal:**
-- Test terminal_id + tool_ids simultaneously
-- Document findings
-- Implement integration if needed
-
-**#4-#6 - Larger features:**
-- Enter plan mode
-- Design architecture
-- Implement incrementally
-- Test on myia first, then deploy to tenants
+**Pattern that applies to every issue now open:** measure before changing, change in the smallest reviewable unit, prove the change did what it claims (AST equivalence, dry-run, a real run), and never touch production without an explicit GO. The historical per-issue patterns (#1-#6) are closed.
 
 ### Phase 5: Completion
 
 After implementing:
 
-1. **Test** the change (API, UI if applicable)
-2. **Commit** with conventional commit message referencing the issue: `feat(terminal): ... (closes #N)`
-3. **Push** to origin/dev
-4. **Close the issue** via `gh issue close <N> --repo jsboige/open-webui --comment "Implemented in <commit>"`
-5. **Update MEMORY.md** with new state
-6. **Report** to user: what was done, what's next
+1. **Test** the change (API, UI if applicable) — with an instrument that can see the result
+2. **Commit** with a conventional message referencing the issue (`Refs #N`; `closes #N` only when the issue's own criteria are all met) + the `Lane:` trailer
+3. **Open a PR against `main`** (the working branch since 2026-12-04 — never push to `dev`, it is a frozen snapshot) and wait for its checks; merge only when they are green (switch to the `jsboige` gh account if the active one cannot merge)
+4. **Close the issue** only when its criteria are met (`gh issue close <N> --repo jsboige/open-webui --comment "Implemented in <commit>"`); otherwise leave a dated comment stating exactly what remains and who owns it
+5. **Update** `MEMORY.md` and, when a decision or a measured fact changed, the project `CLAUDE.md` (through its own PR)
+6. **Post the `[DONE]`** on the workspace dashboard — after commit + PR, never before
+7. **Report** to user: what was done, what is next
 
 ---
 
