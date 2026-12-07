@@ -13,11 +13,16 @@ Modes
          bot is kept and listed for review. Needs `--yes`.
 
 Usage
-  python scripts/purge-pending-bots.py plan  [--out DIR]
-  python scripts/purge-pending-bots.py apply --yes
+  python scripts/purge-pending-bots.py [plan] [--out DIR]
+  python scripts/purge-pending-bots.py apply --yes [--out DIR]
 
 Safety
-  - `plan` never modifies anything: every question is answered from the export.
+  - `plan` never modifies anything on the tenants: every question is answered from
+    the export.
+  - `plan` never overwrites an export: an export is a preservation record. If the
+    target directory already holds one, `plan` refuses (exit 2) — pass `--out` to
+    write elsewhere. (2026-12-07: a `--help` call had no help to show, ran `plan`
+    and overwrote the export taken before a purge of 343 accounts.)
   - `apply` refuses to run without an export, re-reads the live roles before any
     deletion, and never touches an account that is not classed `bot`.
   - Run a fresh full backup first: python scripts/backup-owui-tenants.py
@@ -25,6 +30,7 @@ Safety
     public fields returned by GET /api/v1/users (no password).
 """
 
+import argparse
 import datetime as dt
 import hashlib
 import json
@@ -107,23 +113,26 @@ HUMAN_LOCAL = re.compile(r'^[a-z]+[._-][a-z]+$')  # first.last, first_last
 WORD_LOCAL = re.compile(r'^[a-z]{4,}$')  # one plain word
 
 
-def attr(name, default=None):
-    """Read --name VALUE from argv (and drop it, so mode detection stays simple)."""
-    if name in sys.argv:
-        i = sys.argv.index(name)
-        try:
-            value = sys.argv[i + 1]
-        except IndexError:
-            raise SystemExit(f'{name} needs a value')
-        del sys.argv[i : i + 2]
-        return value
-    return default
+def parse_args():
+    parser = argparse.ArgumentParser(
+        description='Classify and purge the automated `pending` signups of the seven OWUI tenants.'
+    )
+    parser.add_argument('mode', nargs='?', default='plan', choices=('plan', 'apply'))
+    parser.add_argument(
+        '--out',
+        default=None,
+        help='directory holding the export (default: backups/preservation/pending-purge-<UTC date>)',
+    )
+    parser.add_argument('--yes', action='store_true', help='required by apply')
+    return parser.parse_args()
 
 
+ARGS = parse_args()
 OUT_DIR = Path(
-    attr('--out') or ROOT / 'backups' / 'preservation' / ('pending-purge-' + dt.datetime.now(dt.UTC).strftime('%Y%m%d'))
+    ARGS.out or ROOT / 'backups' / 'preservation' / ('pending-purge-' + dt.datetime.now(dt.UTC).strftime('%Y%m%d'))
 )
 EXPORT = OUT_DIR / 'pending_export.json'
+README = OUT_DIR / 'README.txt'
 
 
 def load_env():
@@ -222,7 +231,21 @@ def sha256_file(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def creds_present():
+    """Refuse clearly instead of raising KeyError when no tenant credential was found."""
+    if not any(f'{t}_URL' in ENV for t in TENANTS):
+        print(f'refusing: no tenant credential found under {ROOT} (.env)')
+        return False
+    return True
+
+
 def plan():
+    if not creds_present():
+        return 2
+    if EXPORT.exists() or README.exists():
+        print(f'refusing: an export already exists in {OUT_DIR} ({EXPORT.name}, {README.name})')
+        print('an export is a preservation record and plan never overwrites one; pass --out <new dir>')
+        return 2
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     export = {
         'generated_at': dt.datetime.now(dt.UTC).strftime('%Y-%m-%dT%H:%M:%SZ'),
@@ -262,8 +285,10 @@ def plan():
             f'bot={sum(r["verdict"] == "bot" for r in rows)} '
             f'uncertain={sum(r["verdict"] == "uncertain" for r in rows)}'
         )
-    EXPORT.write_text(json.dumps(export, ensure_ascii=False, indent=1), encoding='utf-8')
-    (OUT_DIR / 'README.txt').write_text(
+    # 'x' = create only: the file is never truncated if one appeared since the check above.
+    with EXPORT.open('x', encoding='utf-8') as fh:
+        fh.write(json.dumps(export, ensure_ascii=False, indent=1))
+    README.write_text(
         "Export des comptes 'pending' des 7 tenants Open WebUI avant purge.\n"
         f'Genere le {export["generated_at"]} par scripts/purge-pending-bots.py plan.\n'
         f'sha256(pending_export.json) = {sha256_file(EXPORT)}\n'
@@ -283,7 +308,9 @@ def plan():
 
 
 def apply():
-    if '--yes' not in sys.argv:
+    if not creds_present():
+        return 2
+    if not ARGS.yes:
         print('refusing: apply needs --yes (run plan, read the export, then re-run)')
         return 2
     if not EXPORT.exists():
@@ -325,4 +352,4 @@ def apply():
 
 
 if __name__ == '__main__':
-    sys.exit(apply() if 'apply' in sys.argv else plan())
+    sys.exit(apply() if ARGS.mode == 'apply' else plan())
