@@ -204,6 +204,10 @@ def classify(u):
     lname = name.lower().strip('. ')
     if domain in BOT_DOMAINS or domain.endswith(BOT_DOMAIN_SUFFIXES):
         return 'bot', 'domain'
+    # A domain built from the local-part (`lbbtyk@p-lbbtyk.com`): a script writes both
+    # sides and never registers a domain per signup (measured 2026-12-08, 3 tenants in 5 min).
+    if local and domain == f'p-{local}.com':
+        return 'bot', 'domain-from-local-part'
     if email in BOT_EMAILS:
         return 'bot', 'listed-bot-or-test'
     if lname in BOT_NAMES:
