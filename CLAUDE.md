@@ -102,6 +102,7 @@ make update              # git pull + rebuild + restart
 | Script | Purpose |
 |--------|---------|
 | `scripts/preflight-cleanup.py` | Delete broken functions, clean model filterIds, purge spam, delete old KBs |
+| `scripts/purge-pending-bots.py` | Classify and purge automated `pending` signups across the 7 tenants: `plan` writes a read-only export (public fields only), `apply --yes` deletes only accounts still `pending` and classed `bot` — a plausible student is kept and listed |
 | `scripts/configure-tenant.py` | Clone all config sections from myia to tenants via API (6 sections: OpenAI, Embedding, Audio, Image, RAG, Tool Servers) |
 | `scripts/shallow-copy-kbs.py` | Copy KB metadata between PostgreSQL databases (same UUIDs = shared Qdrant vectors) |
 | `scripts/install-community-functions.py` | Install/update community functions and tools (8 total) |
