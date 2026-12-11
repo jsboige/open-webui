@@ -324,6 +324,7 @@ crypto/encryption/target/
 CLAUDE.md
 docs/channel-bots-feasibility.md
 docs/deployment-guide.md
+docs/deployment-history.md
 scripts/
 tests/playwright/
 # Agent scratch directory (gitignored, may hold a nested checkout or probe output)
