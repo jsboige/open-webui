@@ -35,7 +35,13 @@ _client: Optional[httpx.AsyncClient] = None
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     global _client
-    _client = httpx.AsyncClient(verify=False, timeout=300.0)
+    _client = httpx.AsyncClient(
+        verify=False,
+        timeout=300.0,
+        # Stable User-Agent: the IIS lane on po-2023 attributes our STT traffic
+        # from the logs, and every tenant transcription goes through this adapter.
+        headers={'User-Agent': 'open-webui-stt-adapter/1.0 (myia-open-webui)'},
+    )
     log.info('Adapter started — target: %s', WHISPER_WEBUI_BASE_URL)
     yield
     await _client.aclose()
