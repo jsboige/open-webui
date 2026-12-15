@@ -6,17 +6,17 @@ préfixe Qdrant (`owui-sandbox`), un plafond mémoire dur, et un **LLM simulé d
 lieu d'un vrai modèle — zéro GPU, zéro API payante. Il donne à une classe une URL stable et des
 réponses reproductibles, même quand le moteur est sous contention ou l'embedder en panne.
 
-| Élément | Valeur |
-|---|---|
-| Fichiers | `docker-compose-sandbox.yaml`, `sandbox.env.example`, `scripts/sandbox-reset.py`, cette page |
+| Élément    | Valeur                                                                                                                                            |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Fichiers   | `docker-compose-sandbox.yaml`, `sandbox.env.example`, `scripts/sandbox-reset.py`, cette page                                                      |
 | Conteneurs | `sandbox-open-webui` (image `ghcr.io/open-webui/open-webui:v0.13.5`) et `sandbox-mock-llm` (`node:22-alpine` + le `server.mjs` du dépôt de cours) |
-| Réseau | `open-webui-shared` (pour joindre `postgres`) + réseau propre du projet ; le mock n'est que sur le réseau du projet |
-| Base | `sandbox_db` sur `open-webui-postgres` (même serveur que les tenants, base distincte) |
-| Vecteurs | serveur Qdrant partagé, préfixe `owui-sandbox` : les collections s'appellent `owui-sandbox_<id>` |
-| Mémoire | `mem_limit: 2g` + `memswap_limit: 2g` (plafond dur, pas de swap en plus) ; mock 128 Mo |
-| WebSocket | gestionnaire en mémoire (pas de Redis : rien de partagé avec les tenants) |
-| Accès | LAN d'abord : `http://<ai-01>:8099` ; nom public `sandbox.myia.io` seulement quand `myia-po-2023:IISManagement` l'a provisionné |
-| Secrets | seulement dans `sandbox.env` (ignoré par git) — jamais dans un commit, un journal ou un tableau |
+| Réseau     | `open-webui-shared` (pour joindre `postgres`) + réseau propre du projet ; le mock n'est que sur le réseau du projet                               |
+| Base       | `sandbox_db` sur `open-webui-postgres` (même serveur que les tenants, base distincte)                                                             |
+| Vecteurs   | serveur Qdrant partagé, préfixe `owui-sandbox` : les collections s'appellent `owui-sandbox_<id>`                                                  |
+| Mémoire    | `mem_limit: 2g` + `memswap_limit: 2g` (plafond dur, pas de swap en plus) ; mock 128 Mo                                                            |
+| WebSocket  | gestionnaire en mémoire (pas de Redis : rien de partagé avec les tenants)                                                                         |
+| Accès      | LAN d'abord : `http://<ai-01>:8099` ; nom public `sandbox.myia.io` seulement quand `myia-po-2023:IISManagement` l'a provisionné                   |
+| Secrets    | seulement dans `sandbox.env` (ignoré par git) — jamais dans un commit, un journal ou un tableau                                                   |
 
 ## Ce qui est figé dans le compose (et pourquoi)
 
