@@ -1,0 +1,131 @@
+# Persistent Open WebUI sandbox for the CoursIA classes — issue #27, step 1 (source only).
+#
+# One extra Open WebUI container on ai-01, next to the seven production tenants and
+# never one of them: a database of its own, a Qdrant prefix of its own, a hard memory
+# cap, and a deterministic mock LLM instead of a real model (no GPU, no paid API).
+#
+#   cp sandbox.env.example sandbox.env        # fill the placeholders; sandbox.env is never committed
+#   docker compose -p owui-sandbox -f docker-compose-sandbox.yaml --env-file sandbox.env config
+#   python scripts/sandbox-reset.py apply --yes   # first start = factory state + demo set
+#
+# `config` validates the file and starts nothing. Usage, reset and data lifetime are
+# documented in docs/sandbox.md; the reset tool is scripts/sandbox-reset.py.
+#
+# Hard-coded on purpose. Changing one of them is a change to this file, reviewed in a
+# PR, because scripts/sandbox-reset.py refuses to run unless this file still says:
+#   - image tag v0.13.5: production parity, reproducible student tests
+#   - model and embedding endpoint: the mock, nothing else
+#   - database `sandbox_db` and Qdrant prefix `owui-sandbox`: never a tenant's data
+#   - a distinct name and a banner nobody can dismiss: never mistaken for a tenant
+#
+# Every interpolation variable is prefixed SANDBOX_ (sandbox.env.example carries the
+# same names): in Compose the shell environment overrides --env-file, and the shells
+# of this machine carry QDRANT_* names — an unprefixed variable would silently take
+# the shell's value instead of the one in sandbox.env.
+
+services:
+  open-webui:
+    container_name: sandbox-open-webui
+    image: ghcr.io/open-webui/open-webui:v0.13.5
+    depends_on:
+      mock-llm:
+        condition: service_healthy
+    volumes:
+      - sandbox-data:/app/backend/data
+    ports:
+      # LAN address of the sandbox: http://<ai-01>:8099. Port measured free on ai-01 on 2026-12-15
+      # (tenants: 2090, 3010-3014, 3016).
+      - '${SANDBOX_PORT:-8099}:8080'
+    environment:
+      # Model provider: the mock. Deterministic answers, no GPU, no paid call.
+      OPENAI_API_BASE_URL: http://mock-llm:11500/v1
+      OPENAI_API_KEY: mock-key
+      ENABLE_OLLAMA_API: 'false'
+      # RAG: the embeddings come from the mock as well (256-d hash), no model download.
+      VECTOR_DB: qdrant
+      QDRANT_URI: ${SANDBOX_QDRANT_URI:?SANDBOX_QDRANT_URI is required (see sandbox.env.example)}
+      QDRANT_API_KEY: ${SANDBOX_QDRANT_API_KEY:-}
+      QDRANT_COLLECTION_PREFIX: owui-sandbox
+      RAG_EMBEDDING_ENGINE: openai
+      RAG_EMBEDDING_MODEL: mock-embed
+      RAG_OPENAI_API_BASE_URL: http://mock-llm:11500/v1
+      RAG_OPENAI_API_KEY: mock-key
+      # Data: a database of its own on the shared PostgreSQL server, never a tenant's.
+      DATABASE_URL: postgresql://openwebui:${SANDBOX_POSTGRES_PASSWORD:?SANDBOX_POSTGRES_PASSWORD is required (see sandbox.env.example)}@postgres:5432/sandbox_db
+      ENABLE_DB_MIGRATIONS: 'true'
+      # Identity: a distinct name, and a banner nobody can dismiss.
+      WEBUI_NAME: Bac à sable Open WebUI (CoursIA)
+      WEBUI_BANNERS: >-
+        [{"id": "sandbox", "type": "warning", "title": "Bac à sable",
+        "content": "Environnement de test : tout ce qui est écrit ici peut être effacé à tout moment. Les réponses viennent d’un modèle simulé.",
+        "dismissible": false, "timestamp": 0}]
+      WEBUI_SECRET_KEY: ${SANDBOX_WEBUI_SECRET_KEY:?SANDBOX_WEBUI_SECRET_KEY is required (see sandbox.env.example)}
+      # Accounts. The first account becomes admin and closes the sign-up (upstream
+      # behaviour); scripts/sandbox-reset.py reopens it according to these two values.
+      ENABLE_SIGNUP: ${SANDBOX_ENABLE_SIGNUP:-true}
+      DEFAULT_USER_ROLE: ${SANDBOX_DEFAULT_USER_ROLE:-pending}
+      # WebSocket: the in-memory manager (WEBSOCKET_MANAGER is left unset), so the
+      # sandbox leaves nothing in the Redis the tenants share.
+      ENABLE_WEBSOCKET_SUPPORT: 'true'
+      # Background model calls off: fewer stray calls, less noise in the logs.
+      ENABLE_TITLE_GENERATION: 'false'
+      ENABLE_TAGS_GENERATION: 'false'
+      ENABLE_FOLLOW_UP_GENERATION: 'false'
+      ENABLE_AUTOCOMPLETE_GENERATION: 'false'
+      ENABLE_VERSION_UPDATE_CHECK: 'false'
+      ANONYMIZED_TELEMETRY: 'false'
+      SCARF_NO_ANALYTICS: 'true'
+      DO_NOT_TRACK: 'true'
+    extra_hosts:
+      - host.docker.internal:host-gateway
+    networks:
+      - open-webui-shared
+      - default
+    restart: unless-stopped
+    # Hard cap: 2 GiB of RAM and no extra swap, so the sandbox cannot starve a tenant.
+    mem_limit: 2g
+    memswap_limit: 2g
+    logging:
+      driver: json-file
+      options:
+        max-size: '10m'
+        max-file: '3'
+
+  mock-llm:
+    container_name: sandbox-mock-llm
+    image: ${SANDBOX_MOCK_IMAGE:-node:22-alpine}
+    command: ['node', '/app/server.mjs']
+    working_dir: /app
+    volumes:
+      # The course suite's own script: `groupe-owui-qa/mock-llm` in a local checkout of
+      # the course repository. Mounted read-only: nothing is copied into this
+      # repository, nothing is written into the course repository.
+      - ${SANDBOX_MOCK_LLM_DIR:?SANDBOX_MOCK_LLM_DIR is required (see sandbox.env.example)}:/app:ro
+    ports:
+      # Loopback only: the E2E suite reads its tool-call receipts here, the LAN sees nothing.
+      - '127.0.0.1:${SANDBOX_MOCK_PORT:-11500}:11500'
+    healthcheck:
+      test: ['CMD', 'wget', '-qO-', 'http://localhost:11500/health']
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    networks:
+      - default
+    restart: unless-stopped
+    mem_limit: 128m
+    memswap_limit: 128m
+    logging:
+      driver: json-file
+      options:
+        max-size: '10m'
+        max-file: '3'
+
+volumes:
+  sandbox-data:
+    # Fixed name: scripts/sandbox-reset.py removes exactly this volume, nothing else.
+    name: owui-sandbox-data
+
+networks:
+  open-webui-shared:
+    external: true
+  default: {}
