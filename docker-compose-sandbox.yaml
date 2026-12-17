@@ -13,7 +13,7 @@
 #
 # Hard-coded on purpose. Changing one of them is a change to this file, reviewed in a
 # PR, because scripts/sandbox-reset.py refuses to run unless this file still says:
-#   - image tag v0.13.5: production parity, reproducible student tests
+#   - image tag v0.14.0: production parity (fleet version since 2026-12-16), reproducible student tests
 #   - model and embedding endpoint: the mock, nothing else
 #   - database `sandbox_db` and Qdrant prefix `owui-sandbox`: never a tenant's data
 #   - a distinct name and a banner nobody can dismiss: never mistaken for a tenant
@@ -26,7 +26,7 @@
 services:
   open-webui:
     container_name: sandbox-open-webui
-    image: ghcr.io/open-webui/open-webui:v0.13.5
+    image: ghcr.io/open-webui/open-webui:v0.14.0
     depends_on:
       mock-llm:
         condition: service_healthy

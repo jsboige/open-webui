@@ -9,7 +9,7 @@ réponses reproductibles, même quand le moteur est sous contention ou l'embedde
 | Élément    | Valeur                                                                                                                                            |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Fichiers   | `docker-compose-sandbox.yaml`, `sandbox.env.example`, `scripts/sandbox-reset.py`, cette page                                                      |
-| Conteneurs | `sandbox-open-webui` (image `ghcr.io/open-webui/open-webui:v0.13.5`) et `sandbox-mock-llm` (`node:22-alpine` + le `server.mjs` du dépôt de cours) |
+| Conteneurs | `sandbox-open-webui` (image `ghcr.io/open-webui/open-webui:v0.14.0`) et `sandbox-mock-llm` (`node:22-alpine` + le `server.mjs` du dépôt de cours) |
 | Réseau     | `open-webui-shared` (pour joindre `postgres`) + réseau propre du projet ; le mock n'est que sur le réseau du projet                               |
 | Base       | `sandbox_db` sur `open-webui-postgres` (même serveur que les tenants, base distincte)                                                             |
 | Vecteurs   | serveur Qdrant partagé, préfixe `owui-sandbox` : les collections s'appellent `owui-sandbox_<id>`                                                  |
@@ -23,7 +23,7 @@ réponses reproductibles, même quand le moteur est sous contention ou l'embedde
 Le script de reset **vérifie** que `docker-compose-sandbox.yaml` porte toujours ces valeurs ; en
 changer une est une modification du fichier, revue en PR.
 
-- image `v0.13.5` épinglée — parité production, tests étudiants reproductibles ;
+- image `v0.14.0` épinglée — parité production (flotte 7/7 à cette version depuis le 16/12/2026), tests étudiants reproductibles ;
 - `OPENAI_API_BASE_URL` et `RAG_OPENAI_API_BASE_URL` = `http://mock-llm:11500/v1` — pas de vrai modèle ;
 - `DATABASE_URL` … `/sandbox_db` et `QDRANT_COLLECTION_PREFIX: owui-sandbox` — jamais les données d'un tenant ;
 - `WEBUI_NAME` distinct et bandeau non masquable (`WEBUI_BANNERS`) — jamais confondu avec un tenant ;
@@ -44,7 +44,7 @@ dépôt, rien n'est écrit dans celui du cours.
 
 Rien de tout cela n'est fait par l'étape 1 (`source seule`) :
 
-1. **Porte disque** : C: doit repasser au-dessus de 12 % (règle du siège). L'image `v0.13.5` est
+1. **Porte disque** : C: doit repasser au-dessus de 12 % (règle du siège). L'image `v0.14.0` est
    déjà là ; `node:22-alpine` et le volume de données ne le sont pas.
 2. **Annonce** sur le dashboard `machine` (prévenir Maintenance), puis mesure mémoire avant/après.
 3. `cp sandbox.env.example sandbox.env`, puis remplir :

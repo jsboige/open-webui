@@ -63,7 +63,7 @@ MOCK_CONTAINER = 'sandbox-mock-llm'
 VOLUME = 'owui-sandbox-data'
 DATABASE = 'sandbox_db'
 QDRANT_PREFIX = 'owui-sandbox'
-IMAGE = 'ghcr.io/open-webui/open-webui:v0.13.5'
+IMAGE = 'ghcr.io/open-webui/open-webui:v0.14.0'
 
 POSTGRES_CONTAINER = 'open-webui-postgres'
 POSTGRES_USER = 'openwebui'
