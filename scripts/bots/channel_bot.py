@@ -24,12 +24,14 @@ Requires: python-socketio[asyncio] aiohttp python-dotenv
 """
 
 import asyncio
+import base64
 import json
 import logging
 import os
 import re
 import signal
 import sys
+import time
 from pathlib import Path
 
 import aiohttp
@@ -65,6 +67,11 @@ BOT_RAG_TOP_K = int(os.environ.get('BOT_RAG_TOP_K', '5'))
 IGNORE_OWN_MESSAGES = True
 RECONNECT_DELAY = int(os.environ.get('RECONNECT_DELAY', '5'))
 RECONNECT_MAX_DELAY = int(os.environ.get('RECONNECT_MAX_DELAY', '60'))
+# Sign in again this many seconds before the access token expires (v0.14.3: 15 m by default).
+TOKEN_REFRESH_MARGIN = int(os.environ.get('TOKEN_REFRESH_MARGIN', '120'))
+# When the token's expiry cannot be read at all (pre-v0.14.3 response, opaque token): refresh
+# at least this often instead of assuming it never expires.
+TOKEN_UNKNOWN_TTL = int(os.environ.get('TOKEN_UNKNOWN_TTL', '600'))
 
 # Logging
 LOG_LEVEL = os.environ.get('LOG_LEVEL', 'INFO').upper()
@@ -101,29 +108,42 @@ class OWUIClient:
     def __init__(self, base_url: str):
         self.base_url = base_url.rstrip('/')
         self.token: str = ''
+        self.token_time: float = 0.0  # time.time() at the last sign-in
         self.user_id: str = ''
         self.user_name: str = ''
         self.session: aiohttp.ClientSession | None = None
 
     async def login(self, email: str, password: str) -> bool:
-        """Authenticate and store JWT token."""
-        timeout = aiohttp.ClientTimeout(total=300, sock_read=180)
-        self.session = aiohttp.ClientSession(
-            connector=aiohttp.TCPConnector(ssl=False),
-            timeout=timeout,
-        )
-        async with self.session.post(
-            f'{self.base_url}/api/v1/auths/signin',
-            json={'email': email, 'password': password},
-        ) as resp:
-            if resp.status == 200:
-                data = await resp.json()
-                self.token = data.get('token', '')
-                self.user_id = data.get('id', '')
-                self.user_name = data.get('name', '')
-                return True
-            text = await resp.text()
-            log.error('Login failed: %s - %s', resp.status, text[:200])
+        """Authenticate and store the access token. The HTTP session is created once and
+        reused: an answer still in flight keeps its connection across a renewal."""
+        if self.session is None or self.session.closed:
+            self.session = aiohttp.ClientSession(
+                connector=aiohttp.TCPConnector(ssl=False),
+                timeout=aiohttp.ClientTimeout(total=300, sock_read=180),
+            )
+        try:
+            async with self.session.post(
+                f'{self.base_url}/api/v1/auths/signin',
+                json={'email': email, 'password': password},
+            ) as resp:
+                if resp.status == 200:
+                    data = await resp.json()
+                    token = data.get('token', '')
+                    if not token:
+                        log.error('Login failed: response contains no access token')
+                        return False
+                    self.token = token
+                    self.token_time = time.time()
+                    self.user_id = data.get('id', '')
+                    self.user_name = data.get('name', '')
+                    return True
+                text = await resp.text()
+                log.error('Login failed: %s - %s', resp.status, text[:200])
+                return False
+        except (aiohttp.ClientError, OSError, ValueError) as e:
+            # A transport error or a malformed answer is a failed login exactly like a 502:
+            # the caller retries with backoff instead of the process exiting on an outage.
+            log.error('Login failed: %s - %s', type(e).__name__, str(e)[:200])
             return False
 
     @property
@@ -192,7 +212,7 @@ class OWUIClient:
                     text = await resp.text()
                     log.error('Chat completion failed: %s - %s', resp.status, text[:200])
                 return ''
-        except asyncio.TimeoutError:
+        except TimeoutError:
             log.error('Chat completion timed out for model %s', model)
             return ''
         except Exception:
@@ -230,6 +250,28 @@ class OWUIClient:
         if self.session:
             await self.session.close()
 
+    def token_remaining(self) -> float:
+        """Seconds left before the access token expires (never negative).
+
+        The token is a JWT that carries ``exp``: since v0.14.3 a sign-in issues access tokens
+        that live ``ACCESS_TOKEN_MAX_AGE`` (15 minutes by default). ``exp`` is read locally,
+        never sent anywhere. A token without ``exp`` (older servers) or an unreadable one is
+        still renewed after ``TOKEN_UNKNOWN_TTL`` instead of being assumed permanent: an
+        expired token only yields anonymous sockets and refused REST calls.
+        """
+        if not self.token:
+            return 0.0
+        exp = 0
+        try:
+            payload = self.token.split('.')[1]
+            claims = json.loads(base64.urlsafe_b64decode(payload + '=' * (-len(payload) % 4)))
+            exp = int(claims.get('exp') or 0)
+        except Exception:  # noqa: BLE001 - an unreadable token must still be renewed
+            log.warning('Token expiry unreadable — renewing after %d s', TOKEN_UNKNOWN_TTL)
+        if not exp:
+            exp = self.token_time + TOKEN_UNKNOWN_TTL
+        return max(0.0, exp - time.time())
+
 
 # --- Bot base class ---
 
@@ -255,6 +297,8 @@ class ChannelBot:
 
         @self.sio.event
         async def disconnect():
+            # The keep-alive loop decides whether to sign in again (token near expiry,
+            # or a join refused on the next connect).
             log.warning('Socket.IO disconnected')
 
         @self.sio.on('events:channel')
@@ -337,7 +381,9 @@ class ChannelBot:
         await self.client.post_message(channel_id, response, parent_id=reply_parent)
 
     async def _connect_and_join(self) -> bool:
-        """Connect Socket.IO and join channels. Returns True on success."""
+        """Connect Socket.IO and join channels. Returns True only on an authenticated join."""
+        if not await self._ensure_logged_in():
+            return False
         try:
             await self.sio.connect(
                 WEBUI_URL,
@@ -352,18 +398,84 @@ class ChannelBot:
                 timeout=10,
             )
             log.info('Joined as: %s', response)
+            if not isinstance(response, dict) or not response.get('id'):
+                # The server accepts a socket it cannot authenticate as anonymous, and the
+                # join then answers None: no channel room is joined, no retry would happen
+                # while the socket stays up. Renew the token at once (the previous attempt
+                # may have expired in flight) and retry before giving up this round.
+                log.warning('Join refused (anonymous socket) — signing in again and retrying')
+                await self.sio.disconnect()
+                if await self._ensure_logged_in(force=True):
+                    await self.sio.connect(
+                        WEBUI_URL,
+                        socketio_path='/ws/socket.io',
+                        transports=['websocket'],
+                        auth={'token': self.client.token},
+                        wait_timeout=10,
+                    )
+                    response = await self.sio.call(
+                        'user-join',
+                        {'auth': {'token': self.client.token}},
+                        timeout=10,
+                    )
+                    log.info('Joined as after re-login: %s', response)
+                    if isinstance(response, dict) and response.get('id'):
+                        return True
+                log.error('Join refused after a fresh login — channels stay unreachable this round')
+                if self.sio.connected:
+                    await self.sio.disconnect()
+                return False
             return True
         except Exception as e:
             log.error('Connection failed: %s', e)
             return False
 
+    async def _ensure_logged_in(self, force: bool = False) -> bool:
+        """Keep a usable token: sign in when there is none, when it is about to expire, or
+        after a refused join or a failed connect."""
+        remaining = self.client.token_remaining()
+        if not (force or not self.client.token or remaining < TOKEN_REFRESH_MARGIN):
+            return True
+        log.info(
+            'Signing in%s (token validity left: %.0f s)',
+            ' again' if (force and self.client.token) else '',
+            remaining,
+        )
+        if not await self.client.login(BOT_EMAIL, BOT_PASSWORD):
+            log.error('Login failed — the channels stay unreachable until the next attempt')
+            return False
+        log.info(
+            'Logged in as %s (%s), token expires in %.0f s',
+            self.client.user_name,
+            self.client.user_id[:8],
+            self.client.token_remaining(),
+        )
+        return True
+
+    async def _keep_connected(self) -> None:
+        """Keep an authenticated join alive; reconnect before the token dies (v0.14.3: 15 m)."""
+        while self._running and self.sio.connected:
+            remaining = self.client.token_remaining()
+            if remaining < TOKEN_REFRESH_MARGIN:
+                log.info('Token expiring in %.0f s — reconnecting with a fresh sign-in', remaining)
+                await self.sio.disconnect()
+                break
+            await asyncio.sleep(min(5, max(1, remaining - TOKEN_REFRESH_MARGIN)))
+        if self._running:
+            log.warning('Connection lost')
+
     async def start(self):
         """Connect and start listening with automatic reconnection."""
-        if not await self.client.login(BOT_EMAIL, BOT_PASSWORD):
-            log.error('Cannot start bot: login failed')
+        # Resolve allowed channels only once the first sign-in succeeded. A bot restarted while
+        # OWUI itself is still booting gets 502s for a few seconds: keep retrying here rather
+        # than relying on the container's restart policy to perform the next login.
+        delay = RECONNECT_DELAY
+        while self._running and not await self._ensure_logged_in(force=True):
+            log.error('Initial login failed — retrying in %ds...', delay)
+            await asyncio.sleep(delay)
+            delay = min(delay * 2, RECONNECT_MAX_DELAY)
+        if not self._running:
             return
-
-        log.info('Logged in as %s (%s)', self.client.user_name, self.client.user_id[:8])
 
         # Resolve allowed channels
         if BOT_CHANNELS:
@@ -383,14 +495,20 @@ class ChannelBot:
         # Connect with exponential backoff reconnection
         delay = RECONNECT_DELAY
         while self._running:
+            # Since v0.14.3 ACCESS_TOKEN_MAX_AGE defaults to 15m: the token dies under us.
+            # Sign in again BEFORE it expires instead of joining anonymously for hours.
+            if not await self._ensure_logged_in():
+                await asyncio.sleep(delay)
+                delay = min(delay * 2, RECONNECT_MAX_DELAY)
+                continue
             if await self._connect_and_join():
                 delay = RECONNECT_DELAY  # Reset on success
-                # Keep alive loop
-                while self._running and self.sio.connected:
-                    await asyncio.sleep(1)
+                await self._keep_connected()
                 if not self._running:
                     break
-                log.warning('Connection lost')
+            else:
+                # Refused join or transport error: the next attempt starts with a new login.
+                await self._ensure_logged_in(force=True)
             log.info('Reconnecting in %ds...', delay)
             await asyncio.sleep(delay)
             delay = min(delay * 2, RECONNECT_MAX_DELAY)
