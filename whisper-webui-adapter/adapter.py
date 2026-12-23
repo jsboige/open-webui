@@ -35,7 +35,13 @@ _client: Optional[httpx.AsyncClient] = None
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     global _client
-    _client = httpx.AsyncClient(verify=False, timeout=300.0)
+    _client = httpx.AsyncClient(
+        verify=False,
+        timeout=300.0,
+        # Stable User-Agent: the IIS lane on po-2023 attributes our STT traffic
+        # from the logs, and every tenant transcription goes through this adapter.
+        headers={'User-Agent': 'open-webui-stt-adapter/1.0 (myia-open-webui)'},
+    )
     log.info('Adapter started — target: %s', WHISPER_WEBUI_BASE_URL)
     yield
     await _client.aclose()
@@ -77,9 +83,8 @@ async def _upload_file(file_bytes: bytes, filename: str) -> str:
     return path
 
 
-async def _transcribe(file_ref: str, file_size: int, filename: str, language: str = 'french') -> str:
-    """Call the Gradio transcribe_file endpoint and poll for result."""
-    # Build the 54-param data array with sensible defaults
+def _build_transcribe_data(file_ref: str, file_size: int, filename: str, language: str = 'french') -> list:
+    """Build the positional 54-parameter array of Whisper-WebUI's `transcribe_file`."""
     # [0] files — uploaded file reference (Gradio FileData format)
     file_data = [
         {
@@ -92,7 +97,7 @@ async def _transcribe(file_ref: str, file_size: int, filename: str, language: st
             'meta': {'_type': 'gradio.FileData'},
         }
     ]
-    data = [
+    return [
         file_data,  # [0] files
         '',  # [1] input_folder_path
         False,  # [2] include_subdirectory
@@ -123,7 +128,11 @@ async def _transcribe(file_ref: str, file_size: int, filename: str, language: st
         False,  # [27] word timestamps
         '"\'¿([{-',  # [28] prepend punctuations
         '"\'.。,，!！?？:：")]}、',  # [29] append punctuations
-        3,  # [30] max new tokens
+        # [30] max new tokens — None = no limit, the service's own default. Whisper-WebUI
+        # stores the parameters of each run as the defaults of its whole web UI, so any
+        # other value is forced on every other user of the shared instance; 3 also cut
+        # real speech down to about three tokens.
+        None,
         30,  # [31] chunk length
         3.0,  # [32] hallucination silence threshold
         '',  # [33] hotwords
@@ -148,6 +157,11 @@ async def _transcribe(file_ref: str, file_size: int, filename: str, language: st
         False,  # [52] save separated files
         True,  # [53] offload BGM model
     ]
+
+
+async def _transcribe(file_ref: str, file_size: int, filename: str, language: str = 'french') -> str:
+    """Call the Gradio transcribe_file endpoint and poll for result."""
+    data = _build_transcribe_data(file_ref, file_size, filename, language)
 
     # Submit the job
     log.debug('Sending transcribe_file with %d params, file_data=%s', len(data), json.dumps(data[0])[:200])
