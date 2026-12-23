@@ -84,7 +84,9 @@ def mask(secret: str | None) -> str:
 
 
 def request(url, data=None, headers=None, timeout=60, raw=False):
-    req = urllib.request.Request(url, data=data, headers=headers or {})
+    hdrs = {'User-Agent': USER_AGENT}
+    hdrs.update(headers or {})
+    req = urllib.request.Request(url, data=data, headers=hdrs)
     started = time.time()
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
@@ -95,6 +97,11 @@ def request(url, data=None, headers=None, timeout=60, raw=False):
         return exc.code, None, time.time() - started
     except Exception as exc:  # noqa: BLE001 - report transport failures verbatim
         return type(exc).__name__, None, time.time() - started
+
+
+# Stable User-Agent, so that the IIS lane (po-2023) can tell our monitoring
+# probes apart from any other urllib caller (asked 11/12 14:2xZ).
+USER_AGENT = 'open-webui-monitor/1.0 (lane myia-ai-01:myia-open-webui)'
 
 
 def wav_silence(seconds: float = 1.0, rate: int = 16000) -> bytes:
