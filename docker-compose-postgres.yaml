@@ -25,7 +25,9 @@ services:
       - postgres-data:/var/lib/postgresql/data
       - ./scripts/init-postgres.sql:/docker-entrypoint-initdb.d/01-init-databases.sql:ro
     ports:
-      - "5432:5432"
+      # Loopback only: the tenant databases must not be reachable from the LAN
+      # (and, through the router's port forward, from the Internet).
+      - "127.0.0.1:5432:5432"
     networks:
       - open-webui-shared
     healthcheck:
