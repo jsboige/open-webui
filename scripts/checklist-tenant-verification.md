@@ -129,9 +129,13 @@
 
 | Check | Attendu |
 |-------|---------|
-| SK-Agent MCP | `http://myia-mcp-proxy:9090/sk-agent/mcp` (bearer auth) |
+| SK-Agent MCP | Écoles (`epf`, `esg`, `ece`, `epf-genai`, `epita`, `pauwels`) : `http://host.docker.internal:9090/sk-agent/mcp` (bearer auth) ; `myia` : `http://host.docker.internal:8100/mcp` |
+| Découverte des outils | `GET /api/v1/tools/id/server:mcp:sk-agent/specs` (admin du tenant) → **11 outils** pour une école, **14** pour `myia` |
+| Accès | `access_grants: []` = administrateurs seulement (ne pas ouvrir aux étudiants sans décision de l'école) |
 | Functions (5 actives) | Markdown Normalizer, Async Context Compression, Smart Mind Map, Flash Card, Export to Word |
 | Functions (2 inactives) | EasyLang Translation, Smart Infographic |
+
+> **Ligne SK-Agent des six écoles (depuis le 2026-12-30)** : l'ancienne URL `http://myia-mcp-proxy:9090/sk-agent/mcp` (enregistrement de mars) ne résout plus depuis les conteneurs tenants (502 « Unable to load tools ») — **ne pas la remettre**. Le filtre de fonctions des écoles est `!list_agents,!list_conversations,!list_models,!list_tools` : sur v0.14.3 une entrée préfixée `!` est **bloquée** et toute autre entrée est **autorisée**, donc l'ancienne ligne `-list_agents,…` (préfixe `-`) était lue comme une liste autorisatrice et exposait **0 outil**. Un changement de connexion passe par l'API admin du tenant (`GET`/`POST /api/v1/configs/tool_servers`, effet immédiat, sans redémarrage) ; sauvegarder la valeur précédente d'abord.
 
 ## 12. Open Terminal
 
