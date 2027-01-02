@@ -61,7 +61,7 @@ services:
     environment:
       - 'WHISPER_WEBUI_BASE_URL=https://whisper-webui.myia.io'
       - 'WHISPER_WEBUI_USERNAME=admin'
-      - 'WHISPER_WEBUI_PASSWORD=goldman'
+      - 'WHISPER_WEBUI_PASSWORD=${WHISPER_WEBUI_PASSWORD:?variable WHISPER_WEBUI_PASSWORD is missing from the env file}'
     extra_hosts:
       - host.docker.internal:host-gateway
     networks:
